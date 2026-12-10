@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ConnectHub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#e4002b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="firebase-adapter.js"></script>
+<meta name="apple-mobile-web-app-title" content="ConnectHub">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sourcing manager's working tool — fast, exact, no decoration.
+   IDEA: a printed trade directory / timetable: entries hang off a strict left edge.
+   PICTURE: the live directory itself, at the top, under a modest title.
+   COLOUR and TYPE: white, black, signal red accent, one grey; Archivo wide for heads.
+   LAYOUT: toolbar, category rail, entry list; dialogs for edit, import, email. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--line:light-dark(#e3e3e3,#2a2a2a);--soft:light-dark(#f5f5f5,#181818);--red:#e4002b;--ok:light-dark(#0b7a3b,#4cc38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+header{border-top:6px solid var(--ink)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-stretch:112%;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:6px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;align-items:center}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+#q{flex:1 1 260px}
+#sort{flex:0 1 190px;width:auto}
+button,.btn{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:0 16px;border-radius:8px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.pri{background:var(--red);border-color:var(--red);color:#fff}
+.ghost{border-color:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{min-height:36px;border-radius:99px;border-color:var(--line);font-weight:500;padding:0 14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip b{font-weight:700;margin-left:4px;color:var(--mute)}.chip[aria-pressed=true] b{color:inherit;opacity:.7}
+.sel{display:none;position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);padding:10px max(4vw,16px);gap:10px;align-items:center;flex-wrap:wrap}
+.sel.on{display:flex}.sel .seldel{border-color:var(--red);background:var(--red);color:#fff}.sel button{border-color:var(--bg);background:transparent;color:var(--bg)}
+.note{font-size:14px;color:var(--mute);margin:14px 0 0}
+.note.warn{color:var(--red)}
+#list{margin-top:8px;border-top:3px solid var(--ink)}
+.v{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;padding:20px 0;border-bottom:1px solid var(--line)}
+.v input[type=checkbox]{width:24px;height:24px;min-height:0;margin:4px 0 0;accent-color:var(--red)}
+.top{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.v h2{font-size:22px;line-height:1.15;margin:0;font-stretch:108%;font-weight:750}
+.tag.rl{background:var(--ink);color:var(--bg)}
+.tag{font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.st-Preferred{background:var(--red);color:#fff}.st-On.hold,.st-Blacklisted{background:transparent;border:1px solid var(--mute);color:var(--mute)}
+.stars{color:var(--red);letter-spacing:1px;font-size:14px;white-space:nowrap}
+.svc{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.svc span{font-size:14px;border:1px solid var(--line);border-radius:6px;padding:1px 8px}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 24px;margin:10px 0 0;font-size:15px}
+.meta div{overflow-wrap:anywhere}.meta i{font-style:normal;color:var(--mute);font-size:13px;display:block}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts .btn{font-size:14px;padding:0 12px;border-color:var(--line)}
+.acts .btn.mail{border-color:var(--ink)}
+.empty{padding:48px 0;text-align:center;color:var(--mute)}
+dialog{border:0;border-radius:14px;padding:0;width:min(680px,94vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0007}
+dialog::backdrop{background:#0008}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:3px solid var(--ink);position:sticky;top:0;background:var(--bg);z-index:1}
+.dh h3{margin:0;font-size:22px;font-stretch:108%}
+.db{padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.db label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.db .full{grid-column:1/-1}
+.df{display:flex;gap:10px;justify-content:flex-end;padding:0 20px 20px;flex-wrap:wrap}
+.df .left{margin-right:auto}
+textarea{min-height:90px;resize:vertical}
+.danger{border-color:var(--red);color:var(--red)}
+#ctry,#rel{flex:0 1 200px;width:auto}
+.scan{display:flex;gap:14px;align-items:center;grid-column:1/-1;background:var(--soft);border-radius:10px;padding:12px}
+.scan img[hidden]{display:none}.scan img{width:120px;height:76px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:none}
+.scan p{margin:0;font-size:14px}
+.thumb{width:132px;height:84px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;margin-top:10px;display:block;padding:0;background:none}
+#imgv img{display:block;max-width:100%;max-height:80vh;margin:0 auto}
+.filebtn{position:relative;overflow:hidden}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+#rdlg .rtop{position:sticky;top:0;z-index:2;background:var(--bg)}#rdlg .dh{position:static}
+.prog{padding:10px 20px 12px;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.pbar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;position:relative}
+.pbar i{position:absolute;inset:0 auto 0 0;width:0;background:var(--red);border-radius:99px;transition:width .4s ease}
+.pbar.busy i{width:35%!important;animation:slide 1.3s ease-in-out infinite}
+@keyframes slide{0%{left:-35%}100%{left:100%}}
+#ptxt{font-size:14px;font-weight:600}
+@media(prefers-reduced-motion:reduce){.pbar i{transition:none}.pbar.busy i{animation:none;width:100%!important;opacity:.4}}
+#rlist{display:grid;gap:14px;padding:16px 20px}
+.rc{border:1.5px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rc.off{opacity:.45}
+.rc .rh{grid-column:1/-1;display:flex;gap:12px;align-items:center}
+.rc .rh img{cursor:zoom-in;width:110px;height:68px;object-fit:cover;border-radius:6px;border:1px solid var(--line);flex:none}
+.rc label{display:grid;gap:2px;font-size:13px;font-weight:600}
+.chk{display:flex!important;align-items:center;gap:8px;font-size:15px}.chk input{width:22px;height:22px;min-height:0;accent-color:var(--red)}
+.rc .dup{grid-column:1/-1;font-size:13px;color:var(--red);margin:0}
+#rmsg{padding:16px 20px 0;margin:0}
+#rprev{display:block;max-width:calc(100% - 40px);max-height:40vh;margin:12px auto 0;border-radius:8px}
+@media(max-width:600px){.rc{grid-template-columns:minmax(0,1fr)}}
+.pager{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:18px 0 8px}
+.pager .pn{display:flex;flex-wrap:wrap;gap:6px}
+.pager button{min-width:44px;padding:0 12px;border-color:var(--line)}
+.pager button[aria-current=page]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager select{width:auto;min-height:44px}
+.pager .info{font-size:14px;color:var(--mute);white-space:nowrap}
+.bkrow{display:flex;flex-wrap:wrap;gap:8px}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.fi{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 4px 4px 10px;font-size:14px;max-width:100%}
+.fi a{color:var(--ink);overflow-wrap:anywhere}.fi small{color:var(--mute);white-space:nowrap}
+.fx{min-height:32px;min-width:32px;padding:0 8px;border:0;font-size:18px;color:var(--mute)}
+.fa{min-height:36px;font-size:13px;border:1.5px dashed var(--mute);color:var(--mute)}
+.ppl{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px;display:grid;gap:10px}
+.ppl>i{font-style:normal;color:var(--mute);font-size:13px}
+.pp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.pt{display:flex;gap:6px}.pt img{width:96px;height:60px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block}
+.pa{min-height:60px;width:96px;font-size:12px;border:1.5px dashed var(--mute);color:var(--mute);justify-content:center;padding:0 6px;white-space:normal;text-align:center}
+.nop{display:flex;align-items:center;justify-content:center;width:96px;height:60px;border-radius:6px;background:var(--soft);font-size:12px;color:var(--mute)}
+.pd{font-size:15px;overflow-wrap:anywhere}.pm{color:var(--mute);font-size:14px}
+.pk{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:14px;font-weight:600}
+.pk a,.pk button,.pk label{color:var(--red);text-decoration:none;background:none;border:0;padding:4px 0;min-height:32px;font:inherit;cursor:pointer;position:relative}
+#rmap{padding:12px 20px 0}
+.xm{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;display:grid;gap:6px}
+.xm label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.xm label span{display:grid;overflow-wrap:anywhere}.xm small{color:var(--mute);font-size:12px}
+.xm select{min-height:40px;padding:6px 8px;font-size:15px}
+.ur{position:sticky;top:0;z-index:7;display:flex;gap:8px;align-items:center;padding:8px max(4vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+.ur button{min-height:40px;padding:0 14px;font-size:15px}.ur button:disabled{opacity:.35;cursor:default}
+#urlbl{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel{top:57px!important}
+.paste{margin-top:14px;min-height:64px;border:2px dashed var(--red);border-radius:10px;padding:14px 16px;color:var(--red);font-weight:600;font-size:15px;outline:none;caret-color:transparent;overflow:hidden;max-height:64px}
+.paste:empty::before{content:"Got a card on WhatsApp? Copy the image, then tap here and choose Paste";color:var(--red)}
+.paste:focus{background:var(--soft)}
+body.drop::after{content:"Drop name card photos to scan";position:fixed;inset:12px;border:3px dashed var(--red);border-radius:16px;display:grid;place-items:center;font:700 22px Archivo,sans-serif;color:var(--red);background:color-mix(in srgb,var(--bg) 85%,transparent);z-index:30}
+.shrow{display:flex;flex-wrap:wrap;gap:8px}
+.upc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0;padding:12px;border-radius:12px;background:var(--soft);border-left:4px solid var(--red)}
+.upc>b{font-size:14px;margin-right:4px}
+.up{all:unset;cursor:pointer;display:grid;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;font-weight:600;max-width:100%}
+.up .un{color:var(--red);font-size:12px;font-weight:700}.up small{color:var(--mute);font-weight:400;font-size:12px}
+.up:focus-visible{outline:3px solid var(--red)}
+.mo{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px;display:grid;gap:8px}
+.mo>i{font-style:normal;color:var(--mute);font-size:13px}
+.mi{display:flex;gap:10px;justify-content:space-between;align-items:start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px}
+.mi.soon{border-color:var(--red);background:color-mix(in srgb,var(--red) 6%,var(--bg))}
+.mi .mw{display:block;color:var(--mute);font-size:13px}.mi p{margin:4px 0 0;font-size:14px;white-space:pre-line}
+.mi .fx{font-size:14px;color:var(--red);font-weight:600}
+.edh{flex-wrap:wrap;gap:10px}.edh h3{flex:1 1 100%}
+.eact{display:flex;gap:8px;align-items:center;flex:1 1 100%}
+.eact button{min-height:42px}
+.wc{border-color:#07c160!important;color:#07a650}
+.rmode{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.rmode select{width:auto;min-height:44px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){#ctry,#rel{flex:1 1 100%}.scan img{width:96px;height:60px}.db{grid-template-columns:minmax(0,1fr)}.v{grid-template-columns:32px minmax(0,1fr)}.v h2{font-size:19px}#sort{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<div class="ur" role="toolbar" aria-label="Undo and redo"><button type="button" id="undo" disabled aria-label="Undo">↶ Undo</button><button type="button" id="redo" disabled aria-label="Redo">Redo ↷</button><span id="urlbl"></span></div>
+<div class="sel" id="selbar"><b id="selcount">0 selected</b><button id="selshare">Share selected</button><button id="selmail">Email selected</button><button id="selcopy">Copy emails</button><button id="seldel" class="seldel">Delete selected</button><button id="selclear">Clear</button></div>
+<header class="band">
+  <h1>Sourcing ConnectHub</h1>
+  <p class="sub" style="color:var(--red);font-weight:600;margin-top:4px">Every partner, one tap away.</p>
+  <div id="upcoming" class="upc" hidden></div>
+  <p class="sub" id="sub">Suppliers and business partners: contacts, services and one-tap call, WhatsApp or email.</p>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search company, service, contact, city…" aria-label="Search vendors">
+    <select id="sort" aria-label="Sort"><option value="name">Sort: A–Z</option><option value="cat">Sort: category</option><option value="country">Sort: country</option><option value="rating">Sort: rating</option><option value="new">Sort: newest</option></select>
+    <select id="rel" aria-label="Relationship"></select>
+    <select id="ctry" aria-label="Country"></select>
+    <label class="btn ghost filebtn" id="xlbtn" style="order:0">Import Excel<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" id="xlin" aria-label="Import contacts from Excel or CSV"></label>
+    <label class="rmode">Reading<select id="rmode" aria-label="How name cards are read"><option value="free">Free · on this phone</option><option value="smart">Smart · Claude AI</option></select></label>
+    <label class="chk rzh" style="font-size:14px"><input type="checkbox" id="rzh">Chinese text</label>
+    <label class="btn pri filebtn" id="scanbtn">Scan name card<input type="file" accept="image/*" multiple id="scanin" aria-label="Take or upload name card photos"></label>
+    <button class="ghost" id="addbtn">+ Add manually</button>
+    <button class="ghost" id="impbtn">Backup / import</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="pastebox" class="paste" contenteditable="true" role="textbox" aria-label="Paste a name card image here" inputmode="none" spellcheck="false"></div>
+  <p class="note">Tip: for two-sided cards, lay front and back side by side in one photo, or pick both photos from your gallery.</p>
+  <p class="note" id="status">Connecting…</p>
+  <div id="list"></div>
+  <nav class="pager" id="pager" aria-label="Pages"></nav>
+</header>
+
+<dialog id="dlg"><form id="form" method="dialog">
+  <div class="dh edh"><h3 id="dlgt">Add contact</h3><div class="eact"><button type="button" class="danger" id="delbtn">Delete</button><span style="flex:1"></span><button type="button" class="ghost" data-close>Cancel</button><button class="pri" id="savebtn">Save contact</button></div></div>
+  <div class="db">
+    <div class="scan" id="scanbox" hidden><img id="scanimg" alt="Card front"><img id="scanimg2" alt="Card back" hidden><p id="scanmsg"></p><button type="button" class="ghost" id="scanclr" style="min-height:36px;font-size:13px;margin-left:auto">Remove photos</button></div>
+    <label class="full">Company name *<input name="company" required></label>
+    <label>Category *<input name="category" list="catlist" required placeholder="e.g. IT & Telecom"></label>
+    <label>Relationship<input name="relation" list="rellist" placeholder="Vendor"></label>
+    <label>Status<select name="status"><option>Active</option><option>Preferred</option><option>Prospect</option><option>On hold</option><option>Blacklisted</option></select></label>
+    <label class="full">Products & services (comma separated)<input name="services" placeholder="Fibre installation, CCTV, Network cabling"></label>
+    <label>Contact person<input name="contact"></label>
+    <label>Role / title<input name="role"></label>
+    <label class="full">Other contacts at this company<textarea name="others" style="min-height:60px" placeholder="One per line: name · role · phone · email"></textarea></label>
+    <label>Phone<input name="phone" type="tel" placeholder="+60 12-345 6789"></label>
+    <label>WhatsApp (if different)<input name="whatsapp" type="tel"></label>
+    <label>WeChat ID 微信号<input name="wechat" autocapitalize="off" autocomplete="off" placeholder="ID, or scan their WeChat QR"></label>
+    <label class="btn ghost filebtn wc" style="align-self:end">Scan WeChat / QR code<input type="file" accept="image/*" id="qrin" aria-label="Take or pick a photo of a QR code"></label>
+    <label>Email<input name="email" type="email"></label>
+    <label>Website<input name="website" type="url" placeholder="https://"></label>
+    <label class="full">Address<input name="address"></label>
+    <label>City / state<input name="city"></label>
+    <label>Country<input name="country" list="ctrylist" placeholder="Malaysia"></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-self:end"><label class="filebtn btn ghost">Front photo<input type="file" accept="image/*" id="attachin"></label><label class="filebtn btn ghost">Add back side<input type="file" accept="image/*" id="backin"></label></div>
+    <label>Company reg. no. (SSM)<input name="regno"></label>
+    <label>Payment terms<input name="terms" placeholder="30 days, COD…"></label>
+    <label>Rating<select name="rating"><option value="0">Not rated</option><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Good</option><option value="3">★★★ Average</option><option value="2">★★ Poor</option><option value="1">★ Bad</option></select></label>
+    <label class="full">Notes<textarea name="notes" placeholder="Lead times, price lists, past issues…"></textarea></label>
+  </div>
+</form></dialog>
+
+<dialog id="mdlg"><form id="mform" method="dialog">
+  <div class="dh"><h3>Compose email</h3><button type="button" class="ghost" data-close>Close</button></div>
+  <div class="db">
+    <label class="full">To / BCC<input name="to" readonly></label>
+    <label class="full">Template<select name="tpl"><option value="rfq">Request for quotation</option><option value="po">Purchase order follow-up</option><option value="meet">Meeting request</option><option value="blank">Blank</option></select></label>
+    <label class="full">Subject<input name="subject"></label>
+    <label class="full">Message<textarea name="body" style="min-height:180px"></textarea></label>
+    <p class="note full" style="margin:0">Opens your mail app. If nothing opens, use Copy and paste into your email.</p>
+  </div>
+  <div class="df"><button type="button" class="ghost" id="mcopy">Copy text</button><a class="btn pri" id="msend" href="#">Open in mail app</a></div>
+</form></dialog>
+
+<dialog id="idlg"><div>
+  <div class="dh"><h3>Backup / import</h3><button type="button" class="ghost" data-close>Close</button></div>
+  <div class="db">
+    <p class="full note" id="lastbk" style="margin:0"></p>
+    <h4 class="full" style="margin:0;font-size:17px">Where photos and files are kept</h4>
+    <p class="full note" style="margin:0">Card photos and attachments are always stored safely inside ConnectHub. You can also keep your own copies:</p>
+    <label class="full chk" id="autogdl" style="font-weight:500"><input type="checkbox" id="autogd">Also copy every new card photo and file to my <b>&nbsp;Google Drive&nbsp;</b> automatically (folder “ConnectHub photos &amp; files”)</label>
+    <p class="full note" style="margin:0">For iCloud Drive, OneDrive, Dropbox or your phone: open any photo or file and tap <b>Save a copy</b>, then choose the place in “Save to Files”. Or use <b>Download everything (.zip)</b> below for all at once.</p>
+    <h4 class="full" style="margin:0;font-size:17px">Back up everything: list, card photos and attached files</h4>
+    <div class="full bkrow">
+      <button type="button" class="pri" id="bkgdall">Save everything to Google Drive</button>
+      <button type="button" class="ghost" id="bkzip">Download everything (.zip)</button>
+      <button type="button" class="ghost" id="bkmove">Export to move app (.zip)</button>
+    </div>
+    <p class="full note" style="margin:0">Google Drive: creates a dated folder with the list as a Google Sheet, a restore file, a <i>Card photos</i> folder and a <i>Files</i> folder per company. ZIP: one file with the same contents — on iPhone tap <b>Save to Files</b> and pick iCloud Drive, Google Drive, OneDrive, Dropbox or On My iPhone; on a computer save it to any drive or USB disk.</p>
+    <h4 class="full" style="margin:12px 0 0;font-size:17px">Back up the list only</h4>
+    <div class="full bkrow">
+      <button type="button" class="ghost" id="bkgd">Google Sheet in Drive</button>
+      <button type="button" class="ghost" id="bkcsv">Download Excel / CSV</button>
+      <button type="button" class="ghost" id="bkjson">Download full backup (.json)</button>
+    </div>
+    <p class="full note" style="margin:0">Quick, small backups of the details only. The .json file restores the list, including links to photos and files still stored here.</p>
+    <h4 class="full" style="margin:12px 0 0;font-size:17px">Restore or import</h4>
+    <label class="full btn ghost filebtn" style="justify-self:start">Choose a backup or CSV file<input type="file" accept=".zip,application/zip,.json,.csv,text/csv,application/json" id="restin"></label>
+    <p class="full" style="margin:0">Or paste CSV with a header row using these column names: <code id="cols"></code></p>
+    <textarea class="full" id="csvin" style="min-height:160px" placeholder="Paste CSV here"></textarea>
+  </div>
+  <div class="df"><button type="button" class="ghost" id="expbtn">Copy all as CSV</button><button type="button" class="pri" id="doimp">Import pasted rows</button></div>
+</div></dialog>
+<dialog id="rdlg"><div>
+  <div class="rtop"><div class="dh"><h3 id="rtitle">Reading name cards</h3><button type="button" class="ghost" data-close>Close</button></div>
+  <div class="prog" id="prog" hidden><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="pbar"><i id="pfill"></i></div><span id="ptxt"></span></div></div>
+  <p id="rmsg"></p><div id="rbackbar" hidden style="padding:10px 20px 0"><label class="btn filebtn" style="border-color:var(--red);color:var(--red)">Add all back sides · one photo<input type="file" accept="image/*" multiple id="backall"></label></div><img id="rprev" alt="Photo of name cards">
+  <div id="rmap" hidden></div>
+  <div id="rlist"></div>
+  <div class="df" id="rfoot" hidden><label style="display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600">Save as<input id="rrel" list="rellist" value="Vendor" style="width:130px;min-height:40px;padding:6px 8px"></label><label class="chk" style="margin-right:auto;font-size:14px"><input type="checkbox" id="rcomb" checked>Combine cards from the same company</label><button type="button" class="pri" id="rsave">Save contacts</button></div>
+</div></dialog>
+<dialog id="shdlg"><div>
+  <div class="dh"><h3 id="shtitle">Share contact</h3><button type="button" class="ghost" data-close>Close</button></div>
+  <div class="db">
+    <p class="full note" style="margin:0">Edit the text if you like, then choose how to send it.</p>
+    <label class="full chk" style="font-weight:500"><input type="checkbox" id="shothers" checked>Include other contacts at the company</label>
+    <textarea class="full" id="shtext" style="min-height:220px;font-size:15px"></textarea>
+    <div class="full shrow">
+      <a class="btn pri" id="shwa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn" id="shmail" href="#">Email</a>
+      <a class="btn" id="shtg" href="#" target="_blank" rel="noopener">Telegram</a>
+      <a class="btn" id="shsms" href="#">SMS</a>
+      <a class="btn wc" id="shwc" href="weixin://">WeChat 微信</a>
+      <button type="button" class="btn" id="shcopy">Copy text</button>
+      <button type="button" class="btn" id="shvcf">Save as contact (.vcf)</button>
+    </div>
+    <p class="full note" style="margin:0">“Save as contact” makes a contact-card file the other person can tap to add straight into their phone. You can send it on WhatsApp or email as an attachment.</p>
+  </div>
+</div></dialog>
+<dialog id="modlg"><form id="moform" method="dialog">
+  <div class="dh"><h3 id="motitle">Special day or note</h3><button type="button" class="ghost" data-close>Close</button></div>
+  <div class="db">
+    <label>Person<select name="person"></select></label>
+    <label>What<select name="type"></select></label>
+    <label>Date (optional)<input type="date" name="date"></label>
+    <label class="chk" style="align-self:end;font-weight:500"><input type="checkbox" name="yearly">Repeats every year</label>
+    <label class="full">Note — things to remember (likes, family, gifts, promises…)<textarea name="note" placeholder="e.g. Loves durian; daughter starts university this year; prefers WhatsApp after 7pm"></textarea></label>
+  </div>
+  <div class="df"><button type="button" class="danger left" id="model">Delete</button><button type="button" class="ghost" id="moics">Add to calendar</button><button class="pri">Save</button></div>
+</form></dialog>
+<dialog id="imgv"><div class="dh"><h3>Name card</h3><div style="display:flex;gap:8px"><button type="button" class="ghost" id="imgsave">Save a copy</button><button type="button" class="danger" id="imgdel" hidden>Remove photo</button><button type="button" class="ghost" data-close>Close</button></div></div><div style="padding:16px"><img id="imgvimg" alt="Name card"></div></dialog>
+<datalist id="rellist"><option value="Vendor"><option value="Supplier"><option value="Customer"><option value="Partner"><option value="Distributor"><option value="Consultant"><option value="Colleague"><option value="Staff"><option value="Friend"><option value="Family"><option value="Other"></datalist>
+<datalist id="ctrylist"><option value="Malaysia"><option value="Singapore"><option value="China"><option value="Hong Kong"><option value="Taiwan"><option value="Indonesia"><option value="Thailand"><option value="Vietnam"><option value="Philippines"><option value="Brunei"><option value="India"><option value="Japan"><option value="South Korea"><option value="Australia"><option value="United Arab Emirates"><option value="United Kingdom"><option value="Germany"><option value="United States"></datalist>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const blobUrl=window.blobUrl||(id=>/^(https?:|blob:|data:)/.test(String(id))?String(id):'/_blob/'+encodeURIComponent(id));
+const F=['company','relation','category','status','services','contact','role','others','phone','whatsapp','wechat','email','website','address','city','country','regno','terms','rating','notes'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rel='All',nophoto=false,page=1,per=10;try{per=+localStorage.getItem('perPage')||10}catch(e){}
+let cardB='',card='',smp=null,assets=null,ctry='All',vendors=[],cat='All',sel=new Set(),db=null,col=null,readOnly=false,editId=null,local=false;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)};
+const digits=p=>String(p||'').replace(/[^\d+]/g,'');
+const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(d.startsWith('0'))d='6'+d;return d};
+const safeUrl=u=>{u=String(u||'').trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='https://'+u;return /^https:\/\//i.test(u)?u:''};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){toast('Copy blocked — select and copy manually')}};
+
+function render(){
+  const q=$('#q').value.trim().toLowerCase();
+  const cc={};vendors.forEach(v=>{const c=v.country||'Unspecified';cc[c]=(cc[c]||0)+1});
+  if(ctry!=='All'&&!cc[ctry])ctry='All';
+  $('#ctry').innerHTML=[['All',vendors.length],...Object.keys(cc).sort().map(c=>[c,cc[c]])].map(([c,n])=>`<option value="${esc(c)}" ${c===ctry?'selected':''}>${c==='All'?'All countries':esc(c)} (${n})</option>`).join('');
+  const rc={};vendors.forEach(v=>{const r=v.relation||'Vendor';rc[r]=(rc[r]||0)+1});if(rel!=='All'&&!rc[rel])rel='All';
+  $('#rel').innerHTML=[['All',vendors.length],...Object.keys(rc).sort().map(r=>[r,rc[r]])].map(([r,n])=>`<option value="${esc(r)}" ${r===rel?'selected':''}>${r==='All'?'All relationships':esc(r)} (${n})</option>`).join('');
+  const base=vendors.filter(v=>(ctry==='All'||(v.country||'Unspecified')===ctry)&&(rel==='All'||(v.relation||'Vendor')===rel));
+  const counts={};base.forEach(v=>{const c=v.category||'Uncategorised';counts[c]=(counts[c]||0)+1});
+  const cats=Object.keys(counts).sort();
+  if(cat!=='All'&&!counts[cat])cat='All';
+  $('#chips').innerHTML=[['All',base.length],...cats.map(c=>[c,counts[c]])].map(([c,n])=>`<button class="btn chip" data-cat="${esc(c)}" aria-pressed="${c===cat}">${esc(c)}<b>${n}</b></button>`).join('')+(()=>{const m=base.filter(v=>!v.card).length;return m||nophoto?`<button class="btn chip" id="nophoto" aria-pressed="${nophoto}" style="border-style:dashed">No card photo<b>${m}</b></button>`:''})();
+  $('#catlist').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+  let rows=base.filter(v=>(!nophoto||!v.card)&&(cat==='All'||(v.category||'Uncategorised')===cat)&&(!q||F.some(k=>String(v[k]??'').toLowerCase().includes(q))));
+  const s=$('#sort').value;
+  rows.sort((a,b)=>s==='rating'?(b.rating||0)-(a.rating||0):s==='new'?(b.created||0)-(a.created||0):s==='country'?String(a.country).localeCompare(b.country)||String(a.company).localeCompare(b.company):s==='cat'?String(a.category).localeCompare(b.category)||String(a.company).localeCompare(b.company):String(a.company).localeCompare(b.company));
+  renderUpcoming();
+  $('#sub').textContent=`${vendors.length} contact${vendors.length===1?'':'s'} ${vendors.length?'('+Object.keys(rc).sort().map(r=>rc[r]+' '+r.toLowerCase()).join(', ')+')':''} across ${Object.keys(cc).length} countr${Object.keys(cc).length===1?'y':'ies'} and ${cats.length} categor${cats.length===1?'y':'ies'}. Search, filter, then call, WhatsApp or email in one tap.`;
+  if(!rows.length){$('#pager').innerHTML='';$('#list').innerHTML=`<div class="empty">${vendors.length?'No vendors match this search.':'No vendors yet. Add your first one with “+ Add vendor”, or paste a CSV under Import.'}</div>`;return}
+  const pages=Math.max(1,Math.ceil(rows.length/per));if(page>pages)page=pages;if(page<1)page=1;
+  const from=(page-1)*per,shown=rows.slice(from,from+per);
+  const nums=[];for(let i=1;i<=pages;i++)if(i===1||i===pages||Math.abs(i-page)<=1)nums.push(i);else if(nums[nums.length-1]!=='…')nums.push('…');
+  $('#pager').innerHTML=`<span class="info">${from+1}–${from+shown.length} of ${rows.length}</span>
+    <div class="pn">${pages>1?`<button class="btn" data-pg="${page-1}" ${page===1?'disabled':''} aria-label="Previous page">‹ Prev</button>${nums.map(n=>n==='…'?'<span style="align-self:center">…</span>':`<button class="btn" data-pg="${n}" ${n===page?'aria-current="page"':''}>${n}</button>`).join('')}<button class="btn" data-pg="${page+1}" ${page===pages?'disabled':''} aria-label="Next page">Next ›</button>`:''}</div>
+    <label class="info">Show <select id="per" aria-label="Companies per page">${[10,20,30,100].map(n=>`<option ${n===per?'selected':''}>${n}</option>`).join('')}</select> per page</label>`;
+  $('#list').innerHTML=shown.map(v=>{
+    const r=+v.rating||0,ph=digits(v.phone),wa=waNum(v.whatsapp||v.phone),web=safeUrl(v.website);
+    const map=v.address||v.city?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([v.company,v.address,v.city,v.country].filter(Boolean).join(', ')):'';
+    const svc=String(v.services||'').split(',').map(x=>x.trim()).filter(Boolean);
+    return `<article class="v"><input type="checkbox" data-sel="${esc(v.id)}" ${sel.has(v.id)?'checked':''} aria-label="Select ${esc(v.company)}"><div>
+      <div class="top"><h2>${esc(v.company)}</h2><span class="tag rl">${esc(v.relation||'Vendor')}</span><span class="tag">${esc(v.category||'Uncategorised')}</span>${v.country?`<span class="tag">${esc(v.country)}</span>`:''}<span class="tag st-${esc(String(v.status||'Active').replace(' ','.'))}">${esc(v.status||'Active')}</span>${r?`<span class="stars" aria-label="${r} of 5">${'★'.repeat(r)}${'☆'.repeat(5-r)}</span>`:''}</div>
+      ${svc.length?`<div class="svc">${svc.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
+      <div class="meta">
+        ${v.contact?`<div><i>Contact</i>${esc(v.contact)}${v.role?' · '+esc(v.role):''}</div>`:''}
+        ${v.phone?`<div><i>Phone</i>${esc(v.phone)}</div>`:''}
+        ${v.email?`<div><i>Email</i>${esc(v.email)}</div>`:''}
+        ${v.address||v.city?`<div><i>Address</i>${esc([v.address,v.city,v.country].filter(Boolean).join(', '))}</div>`:''}
+        ${v.terms?`<div><i>Payment terms</i>${esc(v.terms)}</div>`:''}
+        ${v.regno?`<div><i>Reg. no.</i>${esc(v.regno)}</div>`:''}
+        ${v.notes?`<div style="grid-column:1/-1"><i>Notes</i>${esc(v.notes)}</div>`:''}
+      </div>
+      ${(()=>{const ps=peopleOf(v);if(!ps.length)return'';return `<div class="ppl"><i>Other contacts at ${esc(v.company)}</i>${ps.map((p,i)=>{const pp=digits(p.phone),pw=waNum(p.phone);
+        return `<div class="pp"><div class="pt">${p.card?`<button style="all:unset;cursor:zoom-in" data-img="${esc(encodeURIComponent(p.card))}" data-ref="${esc(v.id)}|p${i}|card" aria-label="View card of ${esc(p.contact)}"><img src="${esc(blobUrl(p.card))}" alt="Card of ${esc(p.contact)}" loading="lazy"></button>`:(!readOnly&&assets?`<label class="btn filebtn pa">+ Card photo<input type="file" accept="image/*" data-pphoto="${esc(v.id)}|${i}"></label>`:'<span class="nop">No card</span>')}${p.cardBack?`<button style="all:unset;cursor:zoom-in" data-img="${esc(encodeURIComponent(p.cardBack))}" data-ref="${esc(v.id)}|p${i}|cardBack" aria-label="View card back"><img src="${esc(blobUrl(p.cardBack))}" alt="Card back of ${esc(p.contact)}" loading="lazy"></button>`:''}</div>
+        <div class="pd"><b>${esc(p.contact)}</b>${p.role?` · ${esc(p.role)}`:''}<div class="pm">${p.phone?esc(p.phone):''}${p.phone&&p.email?' · ':''}${p.email?esc(p.email):''}</div>
+        <div class="pk">${pp?`<a href="tel:${esc(pp)}">Call</a>`:''}${pw?`<a href="https://wa.me/${esc(pw)}" target="_blank" rel="noopener">WhatsApp</a>`:''}${p.email?`<button type="button" data-pmail="${esc(v.id)}|${i}">Email</button>`:''}<button type="button" data-pshare="${esc(v.id)}|${i}">Share</button>${p.card&&!readOnly&&assets?`<label class="filebtn" style="cursor:pointer">Replace photo<input type="file" accept="image/*" data-pphoto="${esc(v.id)}|${i}"></label>`:''}</div></div></div>`}).join('')}</div>`})()}
+      ${!v.card&&!readOnly&&assets?`<label class="btn filebtn" style="margin-top:10px;border:1.5px dashed var(--mute);color:var(--mute);font-size:14px">+ Add card photo<input type="file" accept="image/*" data-addphoto="${esc(v.id)}"></label>`:''}
+      ${v.card||v.cardBack?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${[['card','front'],['cardBack','back']].filter(([k])=>v[k]).map(([k,l])=>`<button style="all:unset;cursor:zoom-in;display:block" data-img="${esc(encodeURIComponent(v[k]))}" data-ref="${esc(v.id)}|v|${k}" aria-label="View card ${l}"><img class="thumb" style="margin:0" src="${esc(blobUrl(v[k]))}" alt="Name card ${l} of ${esc(v.company)}" loading="lazy"></button>`).join('')}</div>`:''}
+      ${moHTML(v)}
+      ${(Array.isArray(v.files)&&v.files.length)||(!readOnly&&assets)?`<div class="files">${(Array.isArray(v.files)?v.files:[]).filter(f=>f&&f.id).map(f=>`<span class="fi"><a href="${esc(blobUrl(f.id))}" target="_blank" rel="noopener">${esc(f.name)}</a><small>${fsize(+f.size||0)}</small><button type="button" class="fx" data-savefile="${esc(v.id)}|${esc(f.id)}" aria-label="Save a copy of ${esc(f.name)}" title="Save a copy">⤓</button>${readOnly?'':`<button type="button" class="fx" data-delfile="${esc(v.id)}|${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button>`}</span>`).join('')}${!readOnly&&assets?`<label class="btn filebtn fa">+ Attach file<input type="file" multiple accept="image/*,application/pdf,.pdf,.csv,.txt,.md,.json" data-attach="${esc(v.id)}"></label>`:''}</div>`:''}
+      <div class="acts">
+        ${ph?`<a class="btn" href="tel:${esc(ph)}">Call</a>`:''}
+        ${wa?`<a class="btn" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:''}
+        ${v.wechat?(/^https:\/\//i.test(v.wechat)?`<a class="btn wc" href="${esc(v.wechat)}" target="_blank" rel="noopener">WeChat</a>`:`<a class="btn wc" href="weixin://" data-wechat="${esc(v.wechat)}">WeChat</a>`):''}
+        ${v.email?`<button class="btn mail" data-mail="${esc(v.id)}">Email</button>`:''}
+        ${map?`<a class="btn" href="${esc(map)}" target="_blank" rel="noopener">Map</a>`:''}
+        ${web?`<a class="btn" href="${esc(web)}" target="_blank" rel="noopener">Website</a>`:''}
+        ${v.phone?`<button class="btn" data-copy="${esc(v.phone)}">Copy phone</button>`:''}
+        <button class="btn" data-share="${esc(v.id)}">Share</button>
+        ${readOnly?'':`<button class="btn" data-edit="${esc(v.id)}">Edit</button>`}
+      </div></div></article>`}).join('');
+}
+function updSel(){$('#selcount').textContent=sel.size+' selected';$('#selbar').classList.toggle('on',sel.size>0)}
+
+const TPL={
+ rfq:['Request for quotation','Dear {name},\n\nWe would like to request a quotation for the following:\n\nItem / service:\nQuantity:\nRequired by:\nDelivery location:\n\nPlease include unit price, lead time, payment terms and validity of the quote.\n\nThank you.\n\nBest regards,\nVictor Tan'],
+ po:['Follow-up on purchase order','Dear {name},\n\nI am following up on our purchase order no. ____ dated ____. Could you please confirm the delivery date and current status?\n\nThank you.\n\nBest regards,\nVictor Tan'],
+ meet:['Meeting request','Dear {name},\n\nI would like to arrange a short meeting to discuss our upcoming requirements and how we can work together. Would any of these times suit you?\n\n1.\n2.\n\nBest regards,\nVictor Tan'],
+ blank:['','']};
+let mailTo=[];
+function openMail(list){
+  mailTo=list.filter(v=>v.email);if(!mailTo.length){toast('No email address on selected vendors');return}
+  const f=$('#mform');f.to.value=mailTo.map(v=>v.email).join(', ');f.tpl.value='rfq';fillTpl();$('#mdlg').showModal();
+}
+function fillTpl(){const f=$('#mform'),[s,b]=TPL[f.tpl.value];const name=mailTo.length===1?(mailTo[0].contact||mailTo[0].company):'Sir/Madam';f.subject.value=s;f.body.value=b.replace('{name}',name);link()}
+function link(){const f=$('#mform'),e=mailTo.map(v=>v.email).join(',');const q='subject='+encodeURIComponent(f.subject.value)+'&body='+encodeURIComponent(f.body.value);$('#msend').href=mailTo.length===1?`mailto:${e}?${q}`:`mailto:?bcc=${e}&${q}`}
+$('#mform').addEventListener('input',e=>{if(e.target.name==='tpl')fillTpl();else link()});
+$('#mcopy').onclick=()=>{const f=$('#mform');copy(`To: ${f.to.value}\nSubject: ${f.subject.value}\n\n${f.body.value}`)};
+
+function openEdit(v){
+  editId=v?v.id:null;const f=$('#form');f.reset();
+  F.forEach(k=>{if(f[k])f[k].value=v?(v[k]??''):(k==='status'?'Active':k==='rating'?'0':'')});
+  if(!v&&cat!=='All')f.category.value=cat;
+  if(!v&&ctry!=='All'&&ctry!=='Unspecified')f.country.value=ctry;
+  if(!v)f.relation.value=rel!=='All'?rel:'Vendor';
+  oldAssets.length=0;card=v?.card||'';cardB=v?.cardBack||'';for(const el of [$('#scanimg'),$('#scanimg2')]){delete el.dataset.local;el.removeAttribute('src')}
+  showSides();$('#scanmsg').textContent=card||cardB?(card&&cardB?'Front and back on file.':'Name card on file.'):'';
+  $('#dlgt').textContent=v?'Edit contact':'Add contact';$('#delbtn').style.display=v?'':'none';$('#dlg').showModal();
+}
+// ---------- undo / redo ----------
+let hist=[],fut=[],cur=null,curT=null,replaying=false;
+const clone=v=>{if(!v)return null;const c=JSON.parse(JSON.stringify(v));delete c.id;return c};
+function act(label){closeTxn();cur={label,ops:[],trash:[]}}
+let hcol=null;
+const hput=t=>{if(!hcol)return;const body={label:t.label,ops:t.ops,trash:t.trash||[],at:t.at,state:t.state};if(JSON.stringify(body).length>240000)return;hcol.doc(t.hid).set(body).catch(()=>{})};
+const hdel=t=>{if(hcol&&t.hid)hcol.doc(t.hid).delete().catch(()=>{})};
+function closeTxn(){clearTimeout(curT);if(cur&&cur.ops.length){cur.at=Date.now();cur.hid='h_'+cur.at.toString(36)+Math.random().toString(36).slice(2,5);cur.state='done';
+  hist.push(cur);hput(cur);for(const f of fut)hdel(f);fut=[];while(hist.length>30){const old=hist.shift();purge(old.trash);hdel(old)}}cur=null;updUR()}
+async function loadHistory(uid){try{hcol=db.collection('data/users/'+uid);const snap=await hcol.get();const all=snap.docs.filter(d=>d.id.startsWith('h_')).map(d=>({...d.data(),hid:d.id}))
+  .filter(t=>Array.isArray(t.ops)).sort((a,b)=>a.at-b.at);hist=all.filter(t=>t.state!=='undone');fut=all.filter(t=>t.state==='undone').reverse();updUR()}catch(e){hcol=null}}
+function logOp(id,before,after){if(replaying)return;if(!cur)cur={label:'Change',ops:[],trash:[]};cur.ops.push({id,before,after:clone(after)});clearTimeout(curT);curT=setTimeout(closeTxn,4000);updUR()}
+function trash(ids){ids=ids.filter(Boolean);if(!ids.length)return;if(!cur)cur={label:'Change',ops:[],trash:[]};cur.trash.push(...ids)}
+function usedIds(){const u=new Set();for(const v of vendors){u.add(v.card);u.add(v.cardBack);for(const f of (Array.isArray(v.files)?v.files:[]))u.add(f&&f.id);for(const p of peopleOf(v)){u.add(p.card);u.add(p.cardBack)}}return u}
+function purge(ids){if(!assets||!ids||!ids.length)return;const u=usedIds();for(const id of ids)if(id&&!u.has(id))assets.delete(id).catch(()=>{})}
+async function applyOps(ops,which){replaying=true;try{for(const o of ops){const d=o[which];if(d)await save(d,o.id);else await remove(o.id)}}finally{replaying=false}}
+async function undo(){closeTxn();const t=hist.pop();if(!t){updUR();return}$('#undo').disabled=$('#redo').disabled=true;await applyOps([...t.ops].reverse(),'before');t.state='undone';fut.push(t);hput(t);updUR();toast('Undone: '+t.label)}
+async function redo(){closeTxn();const t=fut.pop();if(!t){updUR();return}$('#undo').disabled=$('#redo').disabled=true;await applyOps(t.ops,'after');t.state='done';hist.push(t);hput(t);updUR();toast('Redone: '+t.label)}
+function updUR(){const u=$('#undo'),r=$('#redo');if(!u)return;const last=cur&&cur.ops.length?cur:hist[hist.length-1];u.disabled=!last||readOnly;r.disabled=!fut.length||readOnly;
+  u.title=last?'Undo: '+last.label:'Nothing to undo';r.title=fut.length?'Redo: '+fut[fut.length-1].label:'Nothing to redo';$('#urlbl').textContent=last?'Last change: '+last.label:(fut.length?'':'Nothing to undo yet — your next change can be undone')}
+async function save(rec2,id){
+  const before=clone(vendors.find(x=>x.id===id));
+  if(local){const i=vendors.findIndex(x=>x.id===id);if(i>=0)vendors[i]={...rec2,id};else vendors.push({...rec2,id});persist();render();logOp(id,before,rec2);return}
+  try{await col.doc(id).set(rec2);logOp(id,before,rec2)}catch(e){if(e&&e.code==='invalid_argument'){readOnly=true;render();toast('You have view-only access')}else toast('Could not save: '+(e&&e.message||'error'))}
+}
+async function remove(id){
+  const v=vendors.find(x=>x.id===id);const before=clone(v);
+  if(local){vendors=vendors.filter(v=>v.id!==id);persist();render();logOp(id,before,null);return true}
+  try{await col.doc(id).delete();logOp(id,before,null);
+    if(v&&!replaying){const ids=['card','cardBack'].map(k=>v[k]);for(const f of (Array.isArray(v.files)?v.files:[]))ids.push(f&&f.id);for(const p of peopleOf(v))ids.push(p.card,p.cardBack);trash(ids)}
+    return true}catch(e){toast('Could not delete '+(v?v.company:''));return false}
+}
+function persist(){try{localStorage.setItem('vendors',JSON.stringify(vendors))}catch(e){}}
+$('#form').addEventListener('submit',async e=>{
+  e.preventDefault();act(editId?'Edit contact':'Add contact');if(backJob){$('#savebtn').textContent='Finishing back side…';await backJob;$('#savebtn').textContent='Save contact'}const f=e.target,rec={};F.forEach(k=>rec[k]=k==='rating'?+f[k].value:f[k].value.trim());
+  rec.card=card;rec.cardBack=cardB;const old=vendors.find(v=>v.id===editId);
+  {const prev=old?peopleOf(old):[];const ps=String(rec.others||'').split('\n').map(x=>x.trim()).filter(Boolean).map(parseLine).map(p=>{const m=prev.find(q=>samePerson(q,p));return m?{...p,card:m.card||'',cardBack:m.cardBack||''}:p});
+   for(const q of prev)if(!ps.some(p=>samePerson(p,q))){if(q.card)oldAssets.push(q.card);if(q.cardBack)oldAssets.push(q.cardBack)}setPeople(rec,ps);if(old&&old.files)rec.files=old.files;if(old&&old.moments)rec.moments=old.moments}rec.created=old?.created||Date.now();rec.updated=Date.now();
+  const id=editId||('v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  $('#dlg').close();await save(rec,id);const keep=new Set([rec.card,rec.cardBack]);for(let i=oldAssets.length-1;i>=0;i--)if(keep.has(oldAssets[i]))oldAssets.splice(i,1);dropOld();closeTxn();toast('Saved')});
+let delArm=0;
+$('#delbtn').onclick=async()=>{if(Date.now()-delArm>3000){delArm=Date.now();$('#delbtn').textContent='Tap again to delete';return}$('#delbtn').textContent='Delete';$('#dlg').close();act('Delete vendor');await remove(editId);closeTxn();toast('Deleted')};
+
+const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}${z(d.getMinutes())}`};
+let dlc=null,gd=null,lastBk=null;
+function showBk(){const el=$('#lastbk');if(!lastBk){el.textContent='No backup yet.';return}el.textContent=`Last backup: ${new Date(lastBk.at).toLocaleString()} · ${lastBk.where} · ${lastBk.count} vendors`}
+async function markBk(where){lastBk={at:Date.now(),where,count:vendors.length};showBk();if(db&&!local&&!readOnly){try{await db.doc('meta/backup').set(lastBk)}catch(e){}}}
+const toJSON=()=>JSON.stringify({app:'vendor-directory',version:1,exported:new Date().toISOString(),vendors},null,1);
+$('#bkcsv').onclick=async()=>{if(!dlc){copy(toCSV());toast('Download not available here — CSV copied instead');return}
+  try{await dlc.save({filename:`Vendor list ${stamp()}.csv`,data:'\ufeff'+toCSV()});markBk('CSV download')}catch(e){toast('Download cancelled')}};
+$('#bkjson').onclick=async()=>{if(!dlc){copy(toJSON());toast('Download not available here — backup copied instead');return}
+  try{await dlc.save({filename:`Vendor backup ${stamp()}.json`,data:toJSON()});markBk('Full backup download')}catch(e){toast('Download cancelled')}};
+$('#bkgd').onclick=async()=>{
+  const b=$('#bkgd');if(!gd){toast('Google Drive isn’t connected for this page');return}
+  b.disabled=true;b.textContent='Saving to Drive…';
+  try{const r=await gd.callTool('Google Drive','create_file',{title:`Vendor list backup ${stamp()}`,textContent:toCSV(),contentMimeType:'text/csv'});
+    const f=r&&(r.payload||r)||{};const id=f.id||f.fileId||(f.file&&f.file.id);markBk('Google Drive');
+    $('#lastbk').textContent+=' ';if(id&&/^[\w-]+$/.test(id)){const a=document.createElement('a');a.href='https://docs.google.com/spreadsheets/d/'+id;a.target='_blank';a.rel='noopener';a.textContent='Open in Google Sheets';$('#lastbk').append(a)}
+    toast('Saved to Google Drive')}
+  catch(e){toast(e&&e.code==='server_not_connected'?'Connect Google Drive in Claude settings first':'Couldn’t save to Drive ('+(e&&e.code||'error')+')')}
+  b.disabled=false;b.textContent='Save to Google Drive'};
+$('#bkmove').onclick=async()=>{const b=$('#bkmove');if(!dlc){toast('Download isn’t available in this view');return}b.disabled=true;
+  try{b.textContent='Preparing…';const JSZip=await loadZip();const z=new JSZip();z.file('connecthub-export.json',JSON.stringify({app:'connecthub-move',version:1,exported:new Date().toISOString(),vendors},null,1));
+    const ids=new Set();for(const v of vendors){ids.add(v.card);ids.add(v.cardBack);for(const f of (Array.isArray(v.files)?v.files:[]))ids.add(f&&f.id);for(const p of peopleOf(v)){ids.add(p.card);ids.add(p.cardBack)}}
+    const list=[...ids].filter(x=>x&&typeof x==='string');let i=0,miss=0;
+    await pool(list,4,async id=>{try{z.file('assets/'+encodeURIComponent(id),await getBlob(id))}catch(x){miss++}b.textContent=`Packing ${++i} of ${list.length}…`});
+    b.textContent='Compressing…';const blob=await z.generateAsync({type:'blob'});await dlc.save({filename:`ConnectHub move ${stamp()}.zip`,data:blob});
+    toast(`Export ready: ${vendors.length} contacts, ${list.length-miss} photos/files`)}catch(e){toast('Export not completed ('+(e&&(e.code||e.message)||'error')+')')}
+  b.disabled=false;b.textContent='Export to move app (.zip)'};
+async function importMoveZip(f){const JSZip=await loadZip();const z=await JSZip.loadAsync(f);const jf=z.file('connecthub-export.json');if(!jf){toast('This ZIP is not a ConnectHub export');return}
+  const data=JSON.parse(await jf.async('string'));const list=Array.isArray(data.vendors)?data.vendors:[];if(!list.length){toast('No contacts in that export');return}
+  $('#idlg').close();$('#rtitle').textContent='Moving your contacts in';$('#rlist').innerHTML='';$('#rfoot').hidden=true;$('#rbackbar').hidden=true;$('#rmap').hidden=true;$('#rprev').hidden=true;$('#rmsg').textContent='Uploading photos and contacts — keep this screen open.';$('#rdlg').showModal();
+  const map={};const files=Object.keys(z.files).filter(n=>n.startsWith('assets/')&&!z.files[n].dir);let i=0;
+  await pool(files,3,async n=>{const old=decodeURIComponent(n.slice(7));try{const bl=await z.file(n).async('blob');const id=await upCard(bl);if(id)map[old]=id}catch(x){}prog(80*(++i)/Math.max(1,files.length),`Photos and files ${i} of ${files.length}`)});
+  const m=x=>x&&map[x]?map[x]:(x&&/^(https?:)/.test(x)?x:'');act('Import moved contacts');let n=0;
+  for(const v of list){if(!v||typeof v!=='object'||!v.company)continue;const rec=JSON.parse(JSON.stringify(v));const id=typeof rec.id==='string'&&/^[\w.~:@+-]{1,200}$/.test(rec.id)?rec.id:'v'+Date.now().toString(36)+n;delete rec.id;
+    rec.card=m(rec.card);rec.cardBack=m(rec.cardBack);if(Array.isArray(rec.files))rec.files=rec.files.map(f=>({...f,id:m(f&&f.id)})).filter(f=>f.id);if(Array.isArray(rec.people))rec.people=rec.people.map(p=>({...p,card:m(p.card),cardBack:m(p.cardBack)}));
+    await save(rec,id);n++;prog(80+20*n/list.length,`Contacts ${n} of ${list.length}`)}
+  closeTxn();prog(null);$('#rdlg').close();toast(`Moved in: ${n} contacts, ${Object.keys(map).length} photos/files`)}
+$('#restin').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(/\.zip$/i.test(f.name)){try{await importMoveZip(f)}catch(x){toast('Couldn’t read that ZIP ('+(x&&x.message||'error')+')')}return}const t=await f.text();
+  if(/\.json$/i.test(f.name)||t.trim().startsWith('{')){
+    let data;try{data=JSON.parse(t)}catch(x){toast('That file isn’t a valid backup');return}
+    const list=Array.isArray(data)?data:data&&Array.isArray(data.vendors)?data.vendors:[];if(!list.length){toast('No vendors in that backup');return}
+    act('Restore backup');let n=0,u=0;for(const v of list){if(!v||typeof v!=='object'||!v.company)continue;const rec={};F.forEach(k=>rec[k]=k==='rating'?(+v[k]||0):String(v[k]??''));
+      for(const k of ['card','cardBack','created','updated'])if(v[k]!=null)rec[k]=v[k];if(Array.isArray(v.people))setPeople(rec,v.people.filter(p=>p&&typeof p==='object').map(p=>({...p,card:/^[\w-]*$/.test(String(p.card||''))?p.card:'',cardBack:/^[\w-]*$/.test(String(p.cardBack||''))?p.cardBack:''})));if(Array.isArray(v.files))rec.files=v.files.filter(f=>f&&typeof f.id==='string'&&/^[\w-]+$/.test(f.id)).map(f=>({id:f.id,name:String(f.name||'file'),type:String(f.type||''),size:+f.size||0,at:+f.at||0}));const id=typeof v.id==='string'&&/^[\w.~:@+-]{1,200}$/.test(v.id)?v.id:'v'+Date.now().toString(36)+n;
+      if(vendors.some(x=>x.id===id))u++;else n++;await save(rec,id)}
+    closeTxn();$('#idlg').close();toast(`Restored: ${n} added, ${u} updated`)}
+  else{$('#csvin').value=t;$('#doimp').click()}
+});
+
+// ---------- attachments per vendor ----------
+document.addEventListener('change',async e=>{const vid=e.target.dataset&&e.target.dataset.attach;if(!vid)return;
+  const fs=[...e.target.files];e.target.value='';const v=vendors.find(x=>x.id===vid);if(!fs.length||!v||!assets)return;
+  const lab=e.target.closest('label');const list=Array.isArray(v.files)?[...v.files]:[];let n=0;
+  for(const f of fs){lab.firstChild.textContent=`Uploading ${++n} of ${fs.length}…`;
+    try{const a=await assets.upload(f);copyOut(f,safeName(v.company)+' - '+String(f.name||'file'));list.push({id:a.id,name:String(f.name||'file').slice(0,120),type:a.contentType||f.type||'',size:a.sizeBytes||f.size||0,at:Date.now()})}
+    catch(x){toast(`“${f.name}” couldn’t be stored (${x&&x.code||'unsupported type'}). PDFs, images, CSV and text files work.`)}}
+  const rec={...v};delete rec.id;rec.files=list;rec.updated=Date.now();await save(rec,v.id);toast('File attached')});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-delfile]');if(!b)return;const[vid,fid]=b.dataset.delfile.split('|');
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to remove';setTimeout(()=>{b.dataset.arm='';b.textContent='×'},3000);return}
+  const v=vendors.find(x=>x.id===vid);if(!v)return;const rec={...v};delete rec.id;rec.files=(v.files||[]).filter(f=>f.id!==fid);rec.updated=Date.now();
+  act('Remove file');await save(rec,v.id);trash([fid]);closeTxn();toast('File removed')});
+const fsize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+
+// ---------- full backup: data + photos + files ----------
+const safeName=x=>String(x||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'untitled';
+function allItems(){const out=[];for(const v of vendors){const base=safeName(v.company)+' - '+safeName(v.contact||'');
+  if(v.card)out.push({id:v.card,path:`Card photos/${base} - front.jpg`,type:'image/jpeg'});
+  if(v.cardBack)out.push({id:v.cardBack,path:`Card photos/${base} - back.jpg`,type:'image/jpeg'});
+  for(const p of peopleOf(v)){const pb=safeName(v.company)+' - '+safeName(p.contact||'');if(p.card)out.push({id:p.card,path:`Card photos/${pb} - front.jpg`,type:'image/jpeg'});if(p.cardBack)out.push({id:p.cardBack,path:`Card photos/${pb} - back.jpg`,type:'image/jpeg'})}
+  for(const f of (Array.isArray(v.files)?v.files:[]))if(f&&f.id)out.push({id:f.id,path:`Files/${safeName(v.company)}/${safeName(f.name)}`,type:f.type||''})}return out}
+const getBlob=window.getAssetBlob||async function(id){const r=await fetch(blobUrl(id));if(!r.ok)throw new Error('fetch '+r.status);return await r.blob()};
+const b64=blob=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=no;fr.readAsDataURL(blob)});
+let JSZipP=null;const loadZip=()=>JSZipP||(JSZipP=new Promise((ok,no)=>{if(window.JSZip)return ok(window.JSZip);const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=()=>ok(window.JSZip);sc.onerror=()=>{JSZipP=null;no(new Error('zip'))};document.head.appendChild(sc)}));
+$('#bkzip').onclick=async()=>{
+  const b=$('#bkzip');if(!dlc){toast('Download isn’t available in this view');return}b.disabled=true;
+  try{b.textContent='Preparing…';const JSZip=await loadZip();const z=new JSZip();
+    z.file('Vendor list.csv','﻿'+toCSV());z.file('Vendor backup.json',toJSON());
+    const items=allItems();let i=0,miss=0;
+    await pool(items,4,async it=>{try{z.file(it.path,await getBlob(it.id))}catch(x){miss++}b.textContent=`Packing ${++i} of ${items.length}…`});
+    b.textContent='Compressing…';const blob=await z.generateAsync({type:'blob'});
+    await dlc.save({filename:`Vendor Directory backup ${stamp()}.zip`,data:blob});markBk('Full ZIP download');
+    toast(`Backup ready: ${vendors.length} vendors, ${items.length-miss} photos/files${miss?` (${miss} couldn’t be read)`:''}`)}
+  catch(e){toast('Backup not completed ('+(e&&(e.code||e.message)||'error')+')')}
+  b.disabled=false;b.textContent='Download everything (.zip)'};
+async function gdCreate(input){const r=await gd.callTool('Google Drive','create_file',input);const f=r&&(r.payload||r)||{};return f.id||f.fileId||(f.file&&f.file.id)||''}
+async function gdFolder(title,parentId){const base={title,...(parentId?{parentId}:{})};
+  try{return await gdCreate({...base,contentMimeType:'application/vnd.google-apps.folder'})}catch(e){return await gdCreate({...base,mimeType:'application/vnd.google-apps.folder'})}}
+$('#bkgdall').onclick=async()=>{
+  const b=$('#bkgdall');if(!gd){toast('Google Drive isn’t connected for this page');return}b.disabled=true;
+  try{b.textContent='Creating folder…';const root=await gdFolder(`Vendor Directory backup ${stamp()}`);if(!root)throw new Error('no folder id');
+    b.textContent='Saving list…';await gdCreate({title:'Vendor list',textContent:toCSV(),contentMimeType:'text/csv',parentId:root});
+    await gdCreate({title:'Vendor backup.json',textContent:toJSON(),contentMimeType:'application/json',parentId:root,disableConversionToGoogleType:true});
+    const items=allItems();const sub={};let i=0,miss=0;
+    const folderFor=async path=>{const parts=path.split('/').slice(0,-1);let pid=root,key='';for(const p of parts){key+='/'+p;if(!sub[key])sub[key]=gdFolder(p,pid);pid=await sub[key]}return pid};
+    await pool(items,3,async it=>{try{const pid=await folderFor(it.path);const blob=await getBlob(it.id);
+      await gdCreate({title:it.path.split('/').pop(),base64Content:await b64(blob),contentMimeType:blob.type||it.type||'application/octet-stream',parentId:pid,disableConversionToGoogleType:true})}catch(x){miss++}
+      b.textContent=`Uploading ${++i} of ${items.length}…`});
+    markBk('Google Drive (full)');
+    const el=$('#lastbk');el.append(' ');if(/^[\w-]+$/.test(root)){const a=document.createElement('a');a.href='https://drive.google.com/drive/folders/'+root;a.target='_blank';a.rel='noopener';a.textContent='Open the folder in Google Drive';el.append(a)}
+    toast(`Saved to Google Drive: list + ${items.length-miss} photos/files${miss?` (${miss} failed)`:''}`)}
+  catch(e){toast(e&&e.code==='server_not_connected'?'Connect Google Drive in Claude settings first':'Couldn’t finish the Drive backup ('+(e&&(e.code||e.message)||'error')+')')}
+  b.disabled=false;b.textContent='Save everything to Google Drive'};
+
+// ---------- special days & personal notes ----------
+const MOT=['Birthday','Work anniversary','Wedding anniversary','Festival / holiday','Meeting / follow-up','Likes & interests','Family','Other'];
+const YEARLY=new Set(['Birthday','Work anniversary','Wedding anniversary','Festival / holiday']);
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+function nextOcc(m){if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(m.date||''))return null;const[y,mo,da]=m.date.split('-').map(Number);const t=today0();
+  if(m.yearly){let d=new Date(t.getFullYear(),mo-1,da);if(d<t)d=new Date(t.getFullYear()+1,mo-1,da);return d}return new Date(y,mo-1,da)}
+const dayDiff=d=>Math.round((d-today0())/864e5);
+function whenTxt(m){const d=nextOcc(m);if(!d)return'';const n=dayDiff(d);const ds=d.toLocaleDateString(undefined,{day:'numeric',month:'short',...(m.yearly?{}:{year:'numeric'})});
+  return ds+' · '+(n===0?'today':n===1?'tomorrow':n>0?`in ${n} days`:n===-1?'yesterday':`${-n} days ago`)}
+function moList(v){return (Array.isArray(v.moments)?v.moments:[]).filter(m=>m&&typeof m==='object')}
+function moHTML(v){const ms=moList(v).slice().sort((a,b)=>{const x=nextOcc(a),y=nextOcc(b);return (x?dayDiff(x)<0?1e6:dayDiff(x):5e5)-(y?dayDiff(y)<0?1e6:dayDiff(y):5e5)});
+  if(!ms.length&&readOnly)return'';
+  return `<div class="mo"><i>Special days &amp; notes</i>${ms.map(m=>{const d=nextOcc(m),n=d?dayDiff(d):null;
+    return `<div class="mi${n!==null&&n>=0&&n<=14?' soon':''}"><div><b>${esc(m.type||'Note')}</b>${m.person?` · ${esc(m.person)}`:''}${d?`<span class="mw">${esc(whenTxt(m))}${m.yearly?' · yearly':''}</span>`:''}${m.note?`<p>${esc(m.note)}</p>`:''}</div>${readOnly?'':`<button type="button" class="fx" data-edmo="${esc(v.id)}|${esc(m.id)}" aria-label="Edit">Edit</button>`}</div>`}).join('')}
+    ${readOnly?'':`<button type="button" class="btn fa" data-addmo="${esc(v.id)}">+ Special day or note</button>`}</div>`}
+let moV=null,moId=null;
+function openMo(v,m){moV=v;moId=m?m.id:null;const f=$('#moform');f.reset();
+  const names=[v.contact,...peopleOf(v).map(p=>p.contact)].filter(Boolean);
+  f.person.innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('')+`<option value="">Whole company</option>`;
+  f.type.innerHTML=MOT.map(t=>`<option>${t}</option>`).join('');
+  if(m){f.person.value=m.person||'';f.type.value=m.type||'Other';f.date.value=m.date||'';f.yearly.checked=!!m.yearly;f.note.value=m.note||''}else f.yearly.checked=true;
+  $('#model').hidden=!m;$('#moics').hidden=!m||!m.date;$('#motitle').textContent=(m?'Edit':'Add')+' · '+v.company;$('#modlg').showModal()}
+$('#moform').addEventListener('change',e=>{if(e.target.name==='type')e.target.form.yearly.checked=YEARLY.has(e.target.value)});
+$('#moform').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const v=vendors.find(x=>x.id===moV.id);if(!v)return;
+  const item={id:moId||('m'+Date.now().toString(36)),person:f.person.value,type:f.type.value,date:f.date.value,yearly:f.yearly.checked&&!!f.date.value,note:f.note.value.trim()};
+  if(!item.date&&!item.note){toast('Add a date or a note');return}
+  const rec={...v};delete rec.id;const ms=moList(v).filter(m=>m.id!==item.id);ms.push(item);rec.moments=ms;rec.updated=Date.now();
+  $('#modlg').close();act(moId?'Edit special day':'Add special day');await save(rec,v.id);closeTxn();toast('Saved')});
+$('#model').onclick=async()=>{const b=$('#model');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to delete';setTimeout(()=>{b.dataset.arm='';b.textContent='Delete'},3000);return}
+  const v=vendors.find(x=>x.id===moV.id);if(!v)return;const rec={...v};delete rec.id;rec.moments=moList(v).filter(m=>m.id!==moId);rec.updated=Date.now();
+  $('#modlg').close();act('Delete special day');await save(rec,v.id);closeTxn();toast('Deleted')};
+function icsFor(v,m){const d=(m.date||'').replace(/-/g,'');const t=`${m.type}${m.person?' – '+m.person:''} (${v.company})`;const z=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const e=x=>String(x||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,m=>'\\'+m);
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sourcing ConnectHub//EN','BEGIN:VEVENT','UID:'+m.id+'@connecthub','DTSTAMP:'+z,'DTSTART;VALUE=DATE:'+d,'SUMMARY:'+e(t),...(m.note?['DESCRIPTION:'+e(m.note)]:[]),...(m.yearly?['RRULE:FREQ=YEARLY']:[]),
+    'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:'+e(t),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')}
+$('#moics').onclick=async()=>{const v=vendors.find(x=>x.id===moV.id);const m=v&&moList(v).find(x=>x.id===moId);if(!m||!m.date)return;
+  if(!dlc){copy(icsFor(v,m));toast('Calendar file copied as text');return}
+  try{await dlc.save({filename:safeName(m.type+' '+(m.person||v.company))+'.ics',data:new Blob([icsFor(v,m)],{type:'text/calendar'})});toast('Open the file to add it to your calendar (with a reminder the day before)')}catch(x){toast('Download cancelled')}};
+document.addEventListener('click',e=>{const a=e.target.closest('[data-addmo],[data-edmo],[data-upgo]');if(!a)return;
+  if(a.dataset.addmo){const v=vendors.find(x=>x.id===a.dataset.addmo);if(v)openMo(v,null)}
+  else if(a.dataset.edmo){const[vid,mid]=a.dataset.edmo.split('|');const v=vendors.find(x=>x.id===vid);const m=v&&moList(v).find(x=>x.id===mid);if(m)openMo(v,m)}
+  else if(a.dataset.upgo){$('#q').value=a.dataset.upgo;page=1;cat='All';ctry='All';rel='All';render();$('#list').scrollIntoView({block:'start'})}});
+function renderUpcoming(){const el=$('#upcoming');if(!el)return;const list=[];
+  for(const v of vendors)for(const m of moList(v)){const d=nextOcc(m);if(!d)continue;const n=dayDiff(d);if(n>=0&&n<=30)list.push({v,m,n})}
+  list.sort((a,b)=>a.n-b.n);if(!list.length){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=`<b>Coming up</b>`+list.slice(0,6).map(({v,m,n})=>`<button type="button" class="up" data-upgo="${esc(m.person||v.company)}"><span class="un">${n===0?'Today':n===1?'Tomorrow':'In '+n+' days'}</span>${esc(m.person||v.company)} · ${esc(m.type)}<small>${esc(v.company)}</small></button>`).join('')+(list.length>6?`<span class="note" style="margin:0">+${list.length-6} more</span>`:'')}
+
+const toCSV=()=>{const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';return[F.join(','),...vendors.map(v=>F.map(k=>q(v[k])).join(','))].join('\n')};
+function parseCSV(t){const rows=[];let r=[],c='',i=0,qt=false;for(;i<t.length;i++){const ch=t[i];if(qt){if(ch==='"'&&t[i+1]==='"'){c+='"';i++}else if(ch==='"')qt=false;else c+=ch}else if(ch==='"')qt=true;else if(ch===','){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);rows.push(r);r=[];c=''}else c+=ch}if(c||r.length){r.push(c);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
+$('#cols').textContent=F.join(', ');
+$('#expbtn').onclick=()=>copy(toCSV());
+$('#doimp').onclick=async()=>{act('Import CSV');
+  const rows=parseCSV($('#csvin').value);if(rows.length<2){toast('Paste a header row plus at least one vendor');return}
+  const h=rows[0].map(x=>x.trim().toLowerCase());let n=0;
+  for(const r of rows.slice(1)){const rec={};F.forEach(k=>{const i=h.indexOf(k);rec[k]=i>=0?(r[i]||'').trim():''});rec.rating=+rec.rating||0;if(!rec.company)continue;rec.status=rec.status||'Active';rec.created=Date.now()+n;rec.updated=Date.now();
+    await save(rec,'v'+Date.now().toString(36)+n+Math.random().toString(36).slice(2,5));n++}
+  $('#csvin').value='';$('#idlg').close();toast(`Imported ${n} vendor${n===1?'':'s'}`)};
+
+document.addEventListener('click',e=>{
+  if(e.target.closest('#nophoto')){nophoto=!nophoto;page=1;render();return}
+  const pg=e.target.closest('[data-pg]');if(pg&&!pg.disabled){page=+pg.dataset.pg;render();$('#list').scrollIntoView({block:'start'});return}
+  const t=e.target.closest('[data-img],[data-cat],[data-edit],[data-mail],[data-copy],[data-close]');if(!t)return;
+  if(t.dataset.img){curImgId=decodeURIComponent(t.dataset.img);$('#imgvimg').src=blobUrl(curImgId);imgRef=t.dataset.ref||'';const d=$('#imgdel');d.hidden=!imgRef||readOnly;d.dataset.arm='';d.textContent='Remove photo';$('#imgv').showModal()}
+  else if(t.dataset.cat!==undefined){cat=t.dataset.cat;page=1;render()}
+  else if(t.dataset.edit)openEdit(vendors.find(v=>v.id===t.dataset.edit));
+  else if(t.dataset.mail)openMail(vendors.filter(v=>v.id===t.dataset.mail));
+  else if(t.dataset.copy)copy(t.dataset.copy);
+  else if(t.hasAttribute('data-close'))t.closest('dialog').close();
+});
+document.addEventListener('change',async e=>{const pv=e.target.dataset&&e.target.dataset.pphoto;if(pv){
+  const[vid,ix]=pv.split('|');const file=e.target.files[0];e.target.value='';const v=vendors.find(x=>x.id===vid);if(!file||!v)return;
+  const lab=e.target.closest('label');if(lab&&lab.firstChild)lab.firstChild.textContent='Saving…';
+  const bm=await loadBm(file);const blob=bm?await cut(bm,0,0,bm.width,bm.height,1600):file;const id=await upCard(blob);if(!id)return;
+  const rec={...v};delete rec.id;const ps=peopleOf(v).map(p=>({...p}));const p=ps[+ix];if(!p)return;const old=p.card;p.card=id;setPeople(rec,ps);rec.updated=Date.now();
+  act('Card photo');await save(rec,v.id);trash([old]);closeTxn();toast(`Card photo saved for ${p.contact||'contact'}`);return}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pmail]');if(!b)return;const[vid,ix]=b.dataset.pmail.split('|');const v=vendors.find(x=>x.id===vid);const p=v&&peopleOf(v)[+ix];if(p)openMail([{...p,company:v.company}])});
+document.addEventListener('change',async e=>{const pid=e.target.dataset&&e.target.dataset.addphoto;if(pid){
+  const file=e.target.files[0];e.target.value='';const v=vendors.find(x=>x.id===pid);if(!file||!v)return;
+  const lab=e.target.closest('label');lab.firstChild.textContent='Saving photo…';
+  const bm=await loadBm(file);const blob=bm?await cut(bm,0,0,bm.width,bm.height,1600):file;const id=await upCard(blob);
+  if(id){const rec={...v};delete rec.id;rec.card=id;rec.updated=Date.now();await save(rec,v.id);toast('Card photo added')}else lab.firstChild.textContent='+ Add card photo';return}});
+document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.sel;if(id){e.target.checked?sel.add(id):sel.delete(id);updSel()}});
+document.addEventListener('change',e=>{if(e.target.id==='per'){per=+e.target.value;page=1;try{localStorage.setItem('perPage',per)}catch(x){}render();$('#list').scrollIntoView({block:'start'})}});
+$('#q').addEventListener('input',()=>{page=1;render()});$('#ctry').addEventListener('change',e=>{ctry=e.target.value;page=1;render()});$('#rel').addEventListener('change',e=>{rel=e.target.value;page=1;render()});$('#sort').addEventListener('change',()=>{page=1;render()});
+$('#addbtn').onclick=()=>openEdit(null);$('#impbtn').onclick=()=>{showBk();$('#idlg').showModal()};
+$('#selmail').onclick=()=>openMail(vendors.filter(v=>sel.has(v.id)));
+$('#selcopy').onclick=()=>copy(vendors.filter(v=>sel.has(v.id)&&v.email).map(v=>v.email).join(', '));
+let selArm=0;
+$('#seldel').onclick=async()=>{
+  const b=$('#seldel');if(readOnly){toast('You have view-only access');return}
+  if(Date.now()-selArm>4000){selArm=Date.now();b.textContent=`Tap again to delete ${sel.size}`;setTimeout(()=>{if(b.textContent.startsWith('Tap'))b.textContent='Delete selected'},4000);return}
+  selArm=0;act(`Delete ${sel.size} vendor${sel.size===1?'':'s'}`);b.textContent='Deleting…';b.disabled=true;let n=0;
+  for(const id of [...sel]){if(await remove(id)){n++;sel.delete(id)}}
+  b.textContent='Delete selected';b.disabled=false;updSel();render();closeTxn();toast(`Deleted ${n} vendor${n===1?'':'s'}`)};
+$('#undo').onclick=undo;$('#redo').onclick=redo;
+// ---------- share ----------
+let shList=[],shPerson=null;
+function cardText(v,withOthers,onlyP){const L=[];const pr=onlyP||{contact:v.contact,role:v.role,phone:v.phone,email:v.email};
+  L.push('*'+(v.company||'')+'*');if(pr.contact)L.push(pr.contact+(pr.role?' — '+pr.role:''));
+  if(pr.phone)L.push('Phone: '+pr.phone);if(!onlyP&&v.whatsapp&&v.whatsapp!==v.phone)L.push('WhatsApp: '+v.whatsapp);if(!onlyP&&v.wechat)L.push('WeChat: '+v.wechat);if(pr.email)L.push('Email: '+pr.email);
+  if(v.website)L.push('Web: '+v.website);const ad=[v.address,v.city,v.country].filter(Boolean).join(', ');if(ad)L.push('Address: '+ad);
+  if(v.services)L.push('Services: '+v.services);
+  if(withOthers&&!onlyP){const ps=peopleOf(v);if(ps.length){L.push('Other contacts:');for(const p of ps)L.push('• '+pLine(p))}}
+  return L.join('\n')}
+function shBuild(){const wo=$('#shothers').checked;$('#shtext').value=shList.map(v=>cardText(v,wo,shPerson)).join('\n\n')+'\n\n— shared from Sourcing ConnectHub';shLinks()}
+function shLinks(){const t=$('#shtext').value,sub=shList.length===1?'Contact: '+(shPerson?shPerson.contact:shList[0].company):`${shList.length} vendor contacts`;
+  $('#shwa').href='https://wa.me/?text='+encodeURIComponent(t);$('#shmail').href='mailto:?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(t);
+  $('#shtg').href='https://t.me/share/url?url='+encodeURIComponent(' ')+'&text='+encodeURIComponent(t);$('#shsms').href='sms:?&body='+encodeURIComponent(t)}
+function openShare(list,person){shList=list.filter(Boolean);shPerson=person||null;if(!shList.length)return;
+  $('#shtitle').textContent=person?`Share ${person.contact||'contact'}`:shList.length===1?`Share ${shList[0].company}`:`Share ${shList.length} vendors`;
+  $('#shothers').closest('label').hidden=!!person||!shList.some(v=>peopleOf(v).length);$('#shothers').checked=true;shBuild();$('#shdlg').showModal()}
+$('#shothers').addEventListener('change',shBuild);$('#shtext').addEventListener('input',shLinks);
+$('#shcopy').onclick=()=>copy($('#shtext').value);
+const vEsc=x=>String(x||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,m=>'\\'+m);
+function vcard(v,p){const L=['BEGIN:VCARD','VERSION:3.0'];const name=p.contact||v.company||'';
+  L.push('FN:'+vEsc(name));L.push('N:'+vEsc(name)+';;;;');if(v.company)L.push('ORG:'+vEsc(v.company));if(p.role)L.push('TITLE:'+vEsc(p.role));
+  if(p.phone)L.push('TEL;TYPE=CELL:'+String(p.phone).replace(/[^\d+]/g,''));if(p.email)L.push('EMAIL;TYPE=WORK:'+vEsc(p.email));
+  if(v.website)L.push('URL:'+vEsc(v.website));if(v.address||v.city||v.country)L.push('ADR;TYPE=WORK:;;'+vEsc(v.address)+';'+vEsc(v.city)+';;;'+vEsc(v.country));
+  if(v.services||(!p.role&&false)||v.wechat)L.push('NOTE:'+vEsc([v.wechat&&p.contact===v.contact?'WeChat: '+v.wechat:'',v.services?'Services: '+v.services:''].filter(Boolean).join('\n')));if(v.wechat&&p.contact===v.contact)L.push('X-WECHAT:'+vEsc(v.wechat));L.push('END:VCARD');return L.join('\r\n')}
+$('#shvcf').onclick=async()=>{const cards=[];for(const v of shList){if(shPerson){cards.push(vcard(v,shPerson));continue}
+    cards.push(vcard(v,{contact:v.contact,role:v.role,phone:v.phone,email:v.email}));if($('#shothers').checked)for(const p of peopleOf(v))if(p.contact)cards.push(vcard(v,p))}
+  const name=shPerson?shPerson.contact:shList.length===1?shList[0].company:`${shList.length} vendors`;
+  if(!dlc){copy(cards.join('\r\n'));toast('Download not available here — contact card copied as text');return}
+  try{await dlc.save({filename:safeName(name)+'.vcf',data:new Blob([cards.join('\r\n')],{type:'text/vcard'})});toast('Contact card saved — share it from Files or Downloads')}catch(e){toast('Download cancelled')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-share],[data-pshare]');if(!b)return;
+  if(b.dataset.share){openShare([vendors.find(v=>v.id===b.dataset.share)])}
+  else{const[vid,ix]=b.dataset.pshare.split('|');const v=vendors.find(x=>x.id===vid);const p=v&&peopleOf(v)[+ix];if(p)openShare([v],p)}});
+$('#selshare').onclick=()=>openShare(vendors.filter(v=>sel.has(v.id)));
+document.addEventListener('click',e=>{const a=e.target.closest('[data-wechat],#shwc');if(!a)return;
+  const txt=a.id==='shwc'?$('#shtext').value:a.dataset.wechat;
+  try{navigator.clipboard.writeText(txt).then(()=>toast(a.id==='shwc'?'Text copied — in WeChat, open a chat and paste':'WeChat ID “'+txt+'” copied — in WeChat tap + → Add Contacts and paste'),()=>toast('Copy blocked — WeChat ID: '+txt))}catch(x){toast('WeChat ID: '+txt)}});
+let imgRef='',curImgId='';
+$('#imgdel').onclick=async()=>{const b=$('#imgdel');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to remove';setTimeout(()=>{if(b.dataset.arm==='1'){b.dataset.arm='';b.textContent='Remove photo'}},3000);return}
+  const[vid,who,k]=imgRef.split('|');const v=vendors.find(x=>x.id===vid);if(!v)return;const rec={...v};delete rec.id;let old='';
+  if(who==='v'){old=rec[k];rec[k]=''}else{const ps=peopleOf(v).map(p=>({...p}));const p=ps[+who.slice(1)];if(!p)return;old=p[k];p[k]='';setPeople(rec,ps)}
+  rec.updated=Date.now();$('#imgv').close();act('Remove card photo');await save(rec,v.id);trash([old]);closeTxn();toast('Photo removed — Undo brings it back')};
+// ---------- keep own copies (Google Drive auto-copy, Save a copy to Files) ----------
+let autoGD=false;try{autoGD=localStorage.getItem('autoGD')==='1'}catch(e){}
+$('#autogd').checked=autoGD;$('#autogd').addEventListener('change',e=>{autoGD=e.target.checked;try{localStorage.setItem('autoGD',autoGD?'1':'0')}catch(x){}toast(autoGD?'New photos and files will also be copied to Google Drive':'Google Drive copies turned off')});
+let gdDir=null;try{gdDir=localStorage.getItem('gdDir')||null}catch(e){}
+let gdQ=Promise.resolve();
+function copyOut(blob,name){if(!autoGD||!gd||!blob)return;gdQ=gdQ.then(async()=>{try{
+    if(!gdDir){gdDir=await gdFolder('ConnectHub photos & files');try{localStorage.setItem('gdDir',gdDir)}catch(x){}}
+    const up=async()=>gdCreate({title:name,base64Content:await b64(blob),contentMimeType:blob.type||'application/octet-stream',parentId:gdDir,disableConversionToGoogleType:true});
+    try{await up()}catch(e){gdDir=await gdFolder('ConnectHub photos & files');try{localStorage.setItem('gdDir',gdDir)}catch(x){}await up()}
+  }catch(e){toast('Couldn’t copy to Google Drive ('+(e&&(e.code||e.message)||'error')+') — the photo is still saved in ConnectHub')}})}
+async function saveCopy(id,name){if(!id)return;try{const bl=await getBlob(id);const ext=(bl.type.split('/')[1]||'bin').replace('jpeg','jpg').replace(/[^a-z0-9]/g,'');
+  const fn=/\.\w{2,5}$/.test(name)?name:name+'.'+ext;if(dlc){await dlc.save({filename:fn,data:bl});toast('Choose where to keep it (iCloud Drive, Google Drive, OneDrive, Dropbox…)')}else toast('Saving isn’t available in this view')}catch(e){toast('Couldn’t save a copy ('+(e&&(e.code||e.message)||'error')+')')}}
+$('#imgsave').onclick=()=>{const src=imgRef.split('|');const v=vendors.find(x=>x.id===src[0]);let id='',nm='Name card';
+  if(v){if(src[1]==='v'){id=v[src[2]];nm=`${safeName(v.company)} - ${safeName(v.contact)} - ${src[2]==='card'?'front':'back'}`}else{const p=peopleOf(v)[+src[1].slice(1)];if(p){id=p[src[2]];nm=`${safeName(v.company)} - ${safeName(p.contact)} - ${src[2]==='card'?'front':'back'}`}}}
+  if(!id)id=curImgId;saveCopy(id,nm)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-savefile]');if(!b)return;const[vid,fid]=b.dataset.savefile.split('|');const v=vendors.find(x=>x.id===vid);const f=v&&(v.files||[]).find(x=>x&&x.id===fid);if(f)saveCopy(f.id,String(f.name||'file'))});
+$('#selclear').onclick=()=>{sel.clear();updSel();render()};
+
+async function loadBm(file){try{return await createImageBitmap(file)}catch(e){return null}}
+function cut(bm,sx,sy,sw,sh,max){const k=Math.min(1,max/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));c.getContext('2d').drawImage(bm,sx,sy,sw,sh,0,0,c.width,c.height);return new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',.85))}
+async function cropCard(bm,box,fallback,max=1400){
+  if(!bm)return fallback;const W=bm.width,H=bm.height;
+  if(Array.isArray(box)&&box.length===4&&box.every(n=>typeof n==='number')){let[x0,y0,x1,y1]=box;if(x1>1.5||y1>1.5){x0/=1000;y0/=1000;x1/=1000;y1/=1000}
+    if(x1-x0>.05&&y1-y0>.05){const p=.04;x0=Math.max(0,x0-p);y0=Math.max(0,y0-p);x1=Math.min(1,x1+p);y1=Math.min(1,y1+p);return await cut(bm,x0*W,y0*H,(x1-x0)*W,(y1-y0)*H,max)||fallback}}
+  return fallback}
+async function upCard(blob){if(!assets||!blob)return'';try{const id=(await assets.upload(blob)).id;copyOut(blob,`Card ${stamp()} ${Math.random().toString(36).slice(2,5)}.jpg`);return id}catch(e){toast('Card photo could not be stored, details still kept');return''}}
+const KEYS=['company','contact','role','phone','whatsapp','wechat','email','website','address','city','country','services','category'];
+const norm=x=>String(x||'').toLowerCase().replace(/sdn\.?\s*bhd\.?|pte\.?\s*ltd\.?|berhad|ltd\.?|inc\.?|[^a-z0-9一-鿿]/g,'');
+const findEx=c=>vendors.find(v=>norm(v.company)&&norm(v.company)===norm(c.company));
+const RULES=()=>`Rules: use "" for anything not printed; never invent; ignore QR codes. phone: the person's own mobile if shown, else the main office number, in international format with country code (e.g. +60 16-882 8678). whatsapp: "" unless a separate WhatsApp number is marked. wechat: the WeChat ID only if printed as text next to a WeChat label or icon (微信/WeChat), else "". address: street part (if HQ and a branch are both listed, use HQ); city: city and state/province. country: full English country name inferred from address or phone code. services: comma-separated products/services printed, or "". category: a short industry category; reuse one of these if it fits: ${JSON.stringify([...new Set(vendors.map(v=>v.category).filter(Boolean))])}. If a card is in Chinese, Malay or another language, translate company and services to English, keep person names as printed, and add the original company name in brackets.`;
+const parseJ=t=>{t=String(t||'');const a=t.search(/[\[{]/),z=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));return JSON.parse(a>=0&&z>a?t.slice(a,z+1):t)};
+function showSides(){
+  const a=$('#scanimg'),b=$('#scanimg2');$('#scanbox').hidden=!(card||a.dataset.local||cardB||b.dataset.local);
+  if(card&&!a.dataset.local)a.src=blobUrl(card);a.hidden=!(card||a.dataset.local);
+  if(cardB&&!b.dataset.local)b.src=blobUrl(cardB);b.hidden=!(cardB||b.dataset.local);
+}
+function setLocal(el,blob){el.dataset.local='1';el.src=URL.createObjectURL(blob)}
+async function attach(file){
+  if(!file)return;const bm=await loadBm(file);const blob=bm?await cut(bm,0,0,bm.width,bm.height,1600):file;
+  setLocal($('#scanimg'),blob);showSides();$('#scanmsg').textContent='Saving front photo…';
+  $('#savebtn').disabled=true;card=await upCard(blob)||card;$('#savebtn').disabled=false;$('#scanmsg').textContent=card?'Front photo attached.':'Photo not stored.';
+}
+function ticker(set){const t0=Date.now();set(0);const h=setInterval(()=>set(Math.round((Date.now()-t0)/1000)),1000);return()=>clearInterval(h)}
+async function prepSide(file){const bm=await loadBm(file);return{bm,blob:bm?await cut(bm,0,0,bm.width,bm.height,1024):file}}
+async function readBlob(blob){
+  if(readMode==='free'||!smp){const c=parseCard(await ocrText(blob,'Reading on this phone'));delete c.raw;delete c.notes;return c}
+  if(!smp)return{};
+  const res=await smp(`Business card photo (usually the back side). Return ONLY minified JSON with any of these keys that are printed: ${KEYS.join(',')},box. Omit keys that are not printed. Never invent. Ignore QR codes and logos. phone with country code e.g. +60 12-345 6789. country in full English. box=[x0,y0,x1,y1] card bounds as 0-1 fractions.`,{images:[blob],modelTier:'quick'});
+  return parseJ(res&&res.text)||{};
+}
+async function readSide(file,onSec){
+  const{bm,blob}=await prepSide(file);const stop=ticker(onSec||(()=>{}));let fields={};
+  try{fields=await readBlob(blob)}catch(e){toast('Couldn’t read that side ('+(e&&e.code||'error')+'), photo still attached')}
+  stop();return{fields,blob:await cropCard(bm,fields.box,blob)};
+}
+async function pool(items,n,fn){let i=0;const run=async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}};await Promise.all(Array.from({length:Math.min(n,items.length)},run))}
+async function ask(prompt,images,tier){
+  for(let t=0;t<2;t++){try{const r=await smp(prompt,{images,modelTier:tier||'quick'});return parseJ(r&&r.text)}catch(e){if(t||!(e&&(e.code==='rate_limited'||e.code==='unavailable')))throw e;await new Promise(r=>setTimeout(r,2500))}}
+}
+const DIGITS='Copy every digit of phone numbers exactly as printed (check each digit twice; 8 vs 9, 3 vs 8, 1 vs 7 are easy to confuse). Keep the printed digits; only add a country code if missing.';
+async function locate(bigs){
+  const out=await ask(`Locate every business card in these ${bigs.length} photo(s), numbered 1-${bigs.length}. Return ONLY minified JSON {"cards":[{"img":photo number,"box":[x0,y0,x1,y1],"side":"front" or "back","pair":0-based index in this list of the other side of the same physical card, or -1}]}. box = the card's full outline as fractions 0-1 of that photo (include all its edges). front = the side with a person's name (logo side if no name). Pair a front and back only when clearly the same card. Order top-to-bottom, left-to-right. Skip anything that is not a business card.`,bigs,'quick');
+  return out&&Array.isArray(out.cards)?out.cards.filter(c=>c&&Array.isArray(c.box)):[];
+}
+function readPrompt(two,extra){return `${two?'Image 1 is the FRONT and image 2 the BACK of the same business card.':'This is one business card.'} Return ONLY minified JSON with any of these keys that are printed: ${KEYS.join(',')}${extra||''}. Omit keys that are not printed. ${RULES()} ${DIGITS}`}
+async function twoPass(bms,bigs){
+  const stop=ticker(sec=>prog(8,`Step 1 of 2 · Finding the cards… ${sec}s`));let list;
+  try{list=await locate(bigs)}finally{stop()}
+  if(!list.length)return null;
+  const used=new Set(),groups=[];
+  list.forEach((c,i)=>{if(c.side==='back'||used.has(i))return;used.add(i);const p=list[+c.pair];let b=null;if(p&&p.side==='back'&&!used.has(+c.pair)){used.add(+c.pair);b=p}groups.push({f:c,b})});
+  list.forEach((c,i)=>{if(!used.has(i))groups.push({f:c,b:null})});
+  const crop=async s=>{const i=Math.min(Math.max((+s.img||1)-1,0),bigs.length-1);return await cropCard(bms[i],s.box,bigs[i],1600)};
+  const cards=[];for(const g of groups){const c={on:true};c.fb=await crop(g.f);c.bb=g.b?await crop(g.b):null;c.url=URL.createObjectURL(c.fb);c.urlB=c.bb?URL.createObjectURL(c.bb):'';KEYS.forEach(k=>c[k]='');cards.push(c)}
+  let done=0;prog(20,`Step 2 of 2 · Reading ${cards.length} card${cards.length===1?'':'s'}…`);
+  await pool(cards,4,async c=>{
+    try{const fl=await ask(readPrompt(!!c.bb),c.bb?[c.fb,c.bb]:[c.fb])||{};KEYS.forEach(k=>{if(typeof fl[k]==='string')c[k]=fl[k].trim()})}catch(e){c.err=true}
+    done++;prog(20+80*done/cards.length,`Step 2 of 2 · Read ${done} of ${cards.length} cards`);
+  });
+  return cards.filter(c=>c.err||c.company||c.contact||c.email||c.phone);
+}
+let backAllJob=null;
+function backAll(files){
+  backAllJob=(async()=>{
+    const bms=[],imgs=[];for(const f of files.slice(0,4)){const bm=await loadBm(f);bms.push(bm);imgs.push(bm?await cut(bm,0,0,bm.width,bm.height,1600):f)}
+    let matched=0,added=0,res=[];
+    if(readMode==='free'||!smp){try{for(let i=0;i<imgs.length;i++){const fl=parseCard(await ocrText(imgs[i],`Reading back ${i+1} of ${imgs.length} on this phone`));res.push({fl,blob:imgs[i]})}}catch(e){prog(null);toast('Free reader could not start — switch Reading to Smart');return}}
+    else{
+    let list=[];try{list=await locate(imgs)}catch(e){toast('Couldn’t find the back sides ('+(e&&e.code||'error')+')');prog(null);return}
+    if(!list.length){prog(null);toast('No back sides found in that photo');return}
+    const fronts=JSON.stringify(rcards.map((c,i)=>({card:i+1,company:c.company,contact:c.contact,email:c.email,phone:c.phone})));
+    let done=0;res=new Array(list.length);prog(10,`Reading ${list.length} back side${list.length===1?'':'s'}… you can keep checking cards`);
+    await pool(list,4,async(s,k)=>{
+      const i=Math.min(Math.max((+s.img||1)-1,0),imgs.length-1);const blob=await cropCard(bms[i],s.box,imgs[i],1600);
+      let fl={};try{fl=await ask(`This is the BACK side of one business card (backs usually have no person's name). Fronts already read, in the order they were laid out: ${fronts}. This back is number ${k+1} of ${list.length} in its photo, counting top-to-bottom, left-to-right. Return ONLY minified JSON with "card": the matching front number — match by the person's name or email if printed; if several fronts share the company, assume backs were laid out in the same order as the fronts; 0 only if no front fits — plus any of these keys that are printed: ${KEYS.join(',')}. Omit keys that are not printed. ${RULES()} ${DIGITS}`,[blob])||{}}catch(e){}
+      res[k]={fl,blob};done++;prog(10+90*done/list.length,`Read ${done} of ${list.length} back sides`);
+    });
+    }
+    // assign backs to fronts: model's pick, then same company, then by laid-out order
+    const free=()=>rcards.filter(c=>!c.bb&&(c.contact||c.email));const used=new Set();const left=[];
+    const attach=(c,r)=>{fillEmpty(null,r.fl,k=>c[k],(k,v)=>c[k]=v);c.bb=r.blob;c.urlB=URL.createObjectURL(r.blob);used.add(c);matched++};
+    for(const r of res){if(!r)continue;const c=rcards[(+r.fl.card||0)-1];if(c&&!c.bb&&!used.has(c))attach(c,r);else left.push(r)}
+    const left2=[];for(const r of left){const c=free().find(d=>!used.has(d)&&coMatch(d.company,r.fl.company));if(c)attach(c,r);else left2.push(r)}
+    const rest=free().filter(d=>!used.has(d));
+    if(left2.length&&left2.length===rest.length)left2.forEach((r,i)=>attach(rest[i],r));
+    else for(const r of left2){const n={on:true,maybeBack:true};KEYS.forEach(k=>n[k]=typeof r.fl[k]==='string'?r.fl[k].trim():'');n.fb=r.blob;n.url=URL.createObjectURL(r.blob);rcards.push(n);added++}
+    await qrPass(rcards.filter(c=>c.bb&&!c.qrDone).map(c=>(c.qrDone=1,c)));
+    prog(null);drawR();$('#rtitle').textContent=`${rcards.length} name card${rcards.length===1?'':'s'} found`;
+    toast(`${matched} back side${matched===1?'':'s'} joined to their fronts${added?` · ${added} couldn’t be matched — use “Back of card…” on them`:''}`);
+  })().finally(()=>{backAllJob=null});
+}
+const fillEmpty=(dst,src,get,set)=>{let n=0;for(const k of KEYS){const v=typeof src[k]==='string'?src[k].trim():'';if(v&&!String(get(k)||'').trim()){set(k,v);n++}}return n};
+let backJob=null;
+$('#backin').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const{bm,blob}=await prepSide(file);setLocal($('#scanimg2'),blob);showSides();
+  const msg=$('#scanmsg'),stop=ticker(sec=>msg.textContent=`Back side added. Reading details in the background… ${sec}s (you can keep editing)`);
+  const up=upCard(blob);
+  backJob=(async()=>{let n=0;try{const fl=await readBlob(blob);const f=$('#form');n=fillEmpty(null,fl,k=>f[k].value,(k,v)=>f[k].value=v)}catch(x){}
+    stop();cardB=await up||cardB;msg.textContent=`Back side added${n?`, ${n} field${n===1?'':'s'} filled from it`:''}. Check, then Save.`;backJob=null})();
+});
+let rcards=[];
+function prog(pct,txt){const p=$('#prog');if(pct===null){p.hidden=true;return}p.hidden=false;const b=$('#pbar');b.classList.toggle('busy',pct<0);if(pct>=0){$('#pfill').style.width=pct+'%';b.setAttribute('aria-valuenow',Math.round(pct))}else b.removeAttribute('aria-valuenow');$('#ptxt').textContent=txt}
+let rtick=null;$('#rdlg').addEventListener('close',()=>clearInterval(rtick));
+
+// ---------- free on-device reading (no Claude usage): Tesseract OCR + local rules ----------
+let readMode='free',readZh=false;try{readMode=localStorage.getItem('readMode')||'free';readZh=localStorage.getItem('readZh')==='1'}catch(e){}
+let TP=null,ocrW=null,ocrLang='';
+const loadTess=()=>TP||(TP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const sc=document.createElement('script');sc.src='tess/tesseract.min.js';sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{TP=null;no(new Error('OCR engine could not load'))};document.head.appendChild(sc)}));
+let ocrLog=()=>{};
+const tessData=code=>new Promise((ok,no)=>{const have=()=>{const b=atob(window.__tess[code]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);delete window.__tess[code];return u};
+  if(window.__tess&&window.__tess[code])return ok(have());ocrLog({status:'loading '+(code==='eng'?'English':'Chinese')+' reader',progress:0});
+  const sc=document.createElement('script');sc.src='tess/'+code+'.js';sc.onload=()=>window.__tess&&window.__tess[code]?ok(have()):no(new Error('reader data missing'));sc.onerror=()=>no(new Error('reader data could not load'));document.head.appendChild(sc)});
+async function getOcr(){const lang=readZh?'eng+chi_sim':'eng';if(ocrW&&ocrLang===lang)return ocrW;if(ocrW){try{await ocrW.terminate()}catch(e){}ocrW=null}
+  const T=await loadTess();const langs=[];for(const code of lang.split('+'))langs.push({code,data:await tessData(code)});
+  const mk=T.createWorker(langs,1,{logger:m=>ocrLog(m),gzip:true,workerPath:new URL('tess/worker.min.js',location.href).href,corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0'});
+  ocrW=await Promise.race([mk,new Promise((_,no)=>setTimeout(()=>no(new Error('the reader took too long to start — check your connection')),60000))]);ocrLang=lang;return ocrW}
+async function ocrData(blob,label){
+  ocrLog=m=>{if(m&&m.status){const p=Math.round((m.progress||0)*100);prog(m.status.startsWith('recognizing')?40+p*.5:10+p*.3,`${label} · ${m.status.replace('recognizing text','reading text').replace('loading language traineddata','loading reader')} ${p}%`)}};
+  const w=await getOcr();const r=await w.recognize(blob,{},{text:true,blocks:true});return (r&&r.data)||{}}
+async function ocrText(blob,label){return String((await ocrData(blob,label)).text||'')}
+const CC={'60':'Malaysia','65':'Singapore','62':'Indonesia','66':'Thailand','86':'China','852':'Hong Kong','853':'Macau','84':'Vietnam','63':'Philippines','81':'Japan','82':'South Korea','886':'Taiwan','91':'India','61':'Australia','44':'United Kingdom','971':'United Arab Emirates','673':'Brunei','1':'United States'};
+const COUNTRIES=['Viet Nam','Vietnam','Malaysia','Singapore','Indonesia','Thailand','China','Hong Kong','Macau','Vietnam','Philippines','Japan','South Korea','Korea','Taiwan','India','Australia','United Kingdom','United States','USA','Brunei','UAE'];
+const ROLE=/\b(manager|director|teamleader|team leader|leader|engineer|officer|head|executive|president|chairman|founder|partner|consultant|specialist|architect|lead|assistant|sales|marketing|account|ceo|cto|cfo|coo|cio|vp|vice|general|senior|principal|analyst|coordinator|supervisor|administrator|technician|owner|advisor|adviser|representative|business development)\b|经理|总监|主任|工程师|总裁|董事|主管|顾问/i;
+const COMPANY=/\b(sdn\.?\s*bhd|berhad|bhd|pte\.?\s*ltd|pte|ltd|limited|inc|corp|corporation|company|co\.|llc|plc|gmbh|group|holdings|enterprise|resources|technologies|technology|solutions|services|global|telecom|communications|networks?)\b|公司|集团/i;
+const ADDR=/\b(jalan|jln|road|rd|street|st|avenue|ave|level|floor|flr|lot|unit|suite|tower|menara|plaza|building|bldg|taman|persiaran|lorong|block|blk|wisma|bangunan|kawasan|industrial|park|centre|center|square|seksyen|section)\b|#\d|\b\d{5,6}\b|路|街|号|大厦|楼/i;
+const cat4=t=>/telecom|network|fib(re|er)|data ?cent|cloud|internet|broadband|it |software|digital|tech/i.test(t)?'IT & Telecom':/construct|engineering|m&e|plumb/i.test(t)?'Engineering & Construction':/bank|finance|capital|insurance/i.test(t)?'Banking & Finance':/print|media|marketing|advert/i.test(t)?'Media & Marketing':/logistic|courier|freight|shipping/i.test(t)?'Logistics & Courier':/recruit|staffing|talent/i.test(t)?'Recruitment & Staffing':'';
+const titleCase=s=>s===s.toUpperCase()&&/[A-Z]/.test(s)?s.toLowerCase().replace(/\b\p{L}/gu,c=>c.toUpperCase()).replace(/\b(Bin|Binti|Bt|Bte|A\/L|A\/P)\b/g,m=>m.toLowerCase()):s;
+function parseCard(raw,ccHint){
+  let text=String(raw||'').replace(/[|]/g,'I').replace(/\s*@\s*/g,'@').replace(/[‘’]/g,"'");
+  const lines=text.split(/\n+/).map(l=>l.replace(/\s{2,}/g,' ').trim()).filter(l=>l.length>1&&/[\p{L}\d]/u.test(l));
+  const c={};KEYS.forEach(k=>c[k]='');
+  const emails=[...new Set((text.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)||[]).map(e=>e.replace(/[.,;:]+$/,'').toLowerCase()))];c.email=emails[0]||'';
+  const web=(text.match(/\b(?:https?:\/\/)?(?:www\.)[\w-]+(?:\.[\w-]+)+(?:\/\S*)?/i)||[])[0];c.website=web?web.replace(/[.,;]+$/,''):'';
+  // phones with labels
+  const ph=[];for(const l of lines){if(/@/.test(l))continue;const lab=l.toLowerCase();
+    for(const m of l.matchAll(/([(+]{0,2}\d[\d\s().\-]{6,}\d)(?:\s*(?:ext\.?|x)\s*(\d{1,5}))?/gi)){const num=m[1].trim().replace(/^\(\+(\d+)\)/,'+$1').replace(/^\((\d+)\)/,'$1');const d=num.replace(/\D/g,'');if(d.length<8||d.length>15)continue;if(/^\d{5,6}$/.test(d))continue;
+      const before=l.slice(0,m.index).toLowerCase();
+      const kind=/fax|\bf\s*[:.]/.test(before)?'fax':/mob|cell|\bm\s*[:.]|\bh\/?p|hand|手机|移动/.test(before)?'mobile':/tel|\bt\s*[:.]|office|\bo\s*[:.]|direct|did|电话|座机/.test(before)?'office':'any';
+      ph.push({num,ext:m[2]||'',kind,d})}}
+  const cc=(()=>{const f=ph.find(p=>p.num.startsWith('+'));if(f){for(const k of ['852','853','886','971','673','60','65','62','66','86','84','63','81','82','91','61','44','1'])if(f.d.startsWith(k))return k}return ccHint||'60'})();
+  const pretty=x=>{if(/\s/.test(x.trim().slice(1)))return x;const m=x.match(/^\+60(\d+)$/);if(m){const r=m[1];return r[0]==='1'?`+60 ${r.slice(0,2)}-${r.slice(2,5)} ${r.slice(5)}`:`+60 ${r[0]}-${r.slice(1,5)} ${r.slice(5)}`}return x};
+  const fmt=p=>pretty(normPhone(p.num,cc))+(p.ext?' ext '+p.ext:'');
+  const isMob=p=>p.kind==='mobile'||(p.kind==='any'&&/^(\+?60)?0?1\d|^(\+?65)?[89]\d{7}$|^(\+?852)?[5679]\d{7}$|^(\+?86)?1[3-9]\d{9}$|^(\+?62)?0?8\d|^(\+?66)?0?[689]\d{8}$|^(\+?84)?0?[35789]\d{8}$/.test(p.d));
+  const usable=ph.filter(p=>p.kind!=='fax');const mob=usable.filter(isMob);
+  const main=mob[0]||usable[0];c.phone=main?fmt(main):'';
+  const extra=usable.filter(p=>p!==main).map(p=>(p.kind==='office'?'Office ':isMob(p)?'Mobile ':'')+fmt(p));
+  c.notes=extra.length?'Other numbers: '+[...new Set(extra)].join(' · '):'';
+  // company
+  const lc=lines.filter(l=>!/@|www\./i.test(l)&&!/^\+?\d/.test(l));
+  const LEGAL=/\b(sdn\.?\s*bhd|berhad|bhd|pte\.?\s*ltd|co\.?\s*,?\s*ltd|ltd|limited|inc|corp|corporation|llc|plc|gmbh|jsc|tbk)\b|公司|集团/i;
+  let comp=lc.find(l=>LEGAL.test(l)&&l.length<70)||lc.find(l=>COMPANY.test(l)&&l.length<70&&!ADDR.test(l.replace(COMPANY,'')))||'';
+  if(comp&&!LEGAL.test(comp)&&comp.split(/\s+/).length<=1&&c.email){const dom=c.email.split('@')[1].split('.')[0];if(!/gmail|yahoo|hotmail|outlook|icloud|qq|163/.test(dom)&&!comp.toLowerCase().includes(dom))comp=(dom.length<=4?dom.toUpperCase():dom.charAt(0).toUpperCase()+dom.slice(1))+' '+comp}
+  if(!comp&&c.email){const dom=c.email.split('@')[1].split('.')[0];if(!/gmail|yahoo|hotmail|outlook|icloud|qq|163/.test(dom))comp=dom.charAt(0).toUpperCase()+dom.slice(1)}
+  c.company=comp.replace(/\s*\(?\d{6,}[\w-]*\)?\s*$/,'').replace(/\s*\(\d+[-\w]*\)\s*/,' ').trim();
+  // role
+  const roleLines=lc.filter(l=>ROLE.test(l)&&l!==comp&&l.length<80&&!ADDR.test(l));c.role=roleLines.slice(0,2).join(', ');
+  // name: plausible person line, prefer the line just above the role
+  const nameOk=l=>l!==comp&&!roleLines.includes(l)&&!ADDR.test(l)&&!/\d/.test(l)&&!COMPANY.test(l)&&(/^[\p{Lu}][\p{L}'.\-]*(\s+[\p{L}'.\-()]+){1,5}$/u.test(l)||/^[一-鿿]{2,4}$/.test(l)||/^[A-Z][A-Z'.\-]+(\s+[A-Z'.\-()]+){1,5}$/.test(l))&&l.length<=42;
+  let name='';if(roleLines[0]){const i=lines.indexOf(roleLines[0]);for(let j=i-1;j>=0&&j>=i-2;j--)if(nameOk(lines[j])){name=lines[j];break}}
+  if(!name){const local=(c.email.split('@')[0]||'').replace(/[^a-z]/gi,'').toLowerCase();name=lc.find(l=>nameOk(l)&&local&&l.toLowerCase().replace(/[^a-z]/g,'').includes(local.slice(0,4)))||lc.find(nameOk)||''}
+  c.contact=titleCase(name);
+  // address, city, country
+  const hasCountry=l=>COUNTRIES.some(k=>new RegExp('\\b'+k+'\\b','i').test(l))&&!COMPANY.test(l);
+  const al=lines.filter(l=>(ADDR.test(l)||hasCountry(l))&&!/@|www\./i.test(l)&&!(ph.some(p=>l.includes(p.num))&&!/[a-z]{4}/i.test(l.replace(/\d/g,''))));
+  let addr=al.join(', ').replace(/\s*,\s*,/g,',').replace(/[,.\s]+$/,'').trim();
+  let country=COUNTRIES.find(k=>new RegExp('\\b'+k+'\\b','i').test(al.join(' ')))||'';if(country==='USA')country='United States';if(country==='Viet Nam')country='Vietnam';if(country==='Korea')country='South Korea';if(country==='UAE')country='United Arab Emirates';
+  if(!country&&main){for(const k of Object.keys(CC).sort((a,b)=>b.length-a.length))if(normPhone(main.num,cc).replace(/\D/g,'').startsWith(k)){country=CC[k];break}}
+  if(!country&&c.website){const t=c.website.match(/\.(my|sg|id|th|cn|hk|vn|ph|jp|kr|tw|in|au|uk)\b/i);if(t)country={my:'Malaysia',sg:'Singapore',id:'Indonesia',th:'Thailand',cn:'China',hk:'Hong Kong',vn:'Vietnam',ph:'Philippines',jp:'Japan',kr:'South Korea',tw:'Taiwan',in:'India',au:'Australia',uk:'United Kingdom'}[t[1].toLowerCase()]}
+  const pc=addr.match(/\b\d{5,6}\s+([A-Za-z][A-Za-z .]{2,30}?)(?:,|$)/);if(pc)c.city=pc[1].trim();
+  if(country)addr=addr.replace(new RegExp(',?\\s*'+country.replace(/ /g,'\\s+')+'\\.?\\s*$','i'),'').replace(/[,.\s]+$/,'');c.address=addr;c.country=country;
+  c.category=cat4(text);c.raw=text.trim();
+  return c}
+
+// find white card-shaped regions in a photo (no AI): returns boxes as [x0,y0,x1,y1] fractions
+function findCardRects(bm){
+  try{const S=480,k=S/Math.max(bm.width,bm.height),W=Math.max(1,Math.round(bm.width*k)),H=Math.max(1,Math.round(bm.height*k));
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0,W,H);
+    const px=g.getImageData(0,0,W,H).data,N=W*H,mn=new Uint8Array(N),ok=new Uint8Array(N),hist=new Uint32Array(256);let cnt=0;
+    for(let i=0;i<N;i++){const r=px[i*4],gg=px[i*4+1],b=px[i*4+2],lo=Math.min(r,gg,b),hi=Math.max(r,gg,b);mn[i]=lo;if(hi-lo<25){hist[lo]++;cnt++}}
+    let acc=0,p30=150;for(let t=0;t<256;t++){acc+=hist[t];if(acc>=cnt*.3){p30=t;break}}const T=Math.max(150,p30);
+    for(let i=0;i<N;i++){const r=px[i*4],gg=px[i*4+1],b=px[i*4+2];ok[i]=(mn[i]>T&&Math.max(r,gg,b)-mn[i]<25)?1:0}
+    const lab=new Int32Array(N),st=new Int32Array(N),out=[];let L=0;
+    for(let s=0;s<N;s++){if(!ok[s]||lab[s])continue;L++;let sp=0,c=0,x0=W,y0=H,x1=0,y1=0;st[sp++]=s;lab[s]=L;
+      while(sp){const p=st[--sp],x=p%W,y=(p-x)/W;c++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+        const nb=[x>0?p-1:-1,x<W-1?p+1:-1,y>0?p-W:-1,y<H-1?p+W:-1];for(const q of nb)if(q>=0&&ok[q]&&!lab[q]){lab[q]=L;st[sp++]=q}}
+      const bw=x1-x0+1,bh=y1-y0+1,fill=c/(bw*bh),asp=Math.max(bw,bh)/Math.min(bw,bh);
+      if(c>=N*.015&&fill>=.6&&asp>=1.3&&asp<=2.1&&bw*bh<N*.85)out.push([x0/W,y0/H,(x1+1)/W,(y1+1)/H])}
+    const rowH=out.length?Math.min(...out.map(b=>b[3]-b[1]))/2:0;
+    return out.sort((a,b)=>Math.abs(a[1]-b[1])<rowH?a[0]-b[0]:a[1]-b[1])}catch(e){return[]}}
+// group OCR lines into cards by distance between line boxes
+function clusterLines(data,iw,ih){
+  const lines=[];for(const b of (data&&data.blocks)||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])if(l.bbox&&String(l.text||'').trim().length>1)lines.push(l);
+  if(lines.length<6)return[];
+  const hs=lines.map(l=>l.bbox.y1-l.bbox.y0).sort((a,b)=>a-b),h=hs[hs.length>>1]||10,lim=2.4*h;
+  const par=lines.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i]));
+  const dist=(a,b)=>{const dx=Math.max(0,a.x0-b.x1,b.x0-a.x1),dy=Math.max(0,a.y0-b.y1,b.y0-a.y1);return Math.hypot(dx,dy)};
+  for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++)if(dist(lines[i].bbox,lines[j].bbox)<lim)par[f(i)]=f(j);
+  const g={};lines.forEach((l,i)=>{(g[f(i)]=g[f(i)]||[]).push(l)});
+  return Object.values(g).filter(ls=>ls.length>=3).map(ls=>{ls.sort((a,b)=>a.bbox.y0-b.bbox.y0||a.bbox.x0-b.bbox.x0);
+    const x0=Math.min(...ls.map(l=>l.bbox.x0)),y0=Math.min(...ls.map(l=>l.bbox.y0)),x1=Math.max(...ls.map(l=>l.bbox.x1)),y1=Math.max(...ls.map(l=>l.bbox.y1));
+    return{text:ls.map(l=>l.text.trim()).join('\n'),box:[x0/iw,y0/ih,x1/iw,y1/ih]}}).sort((a,b)=>Math.abs(a.box[1]-b.box[1])<.08?a.box[0]-b.box[0]:a.box[1]-b.box[1])}
+const looksLikeCard=c=>!!(c.email||c.phone||(c.contact&&c.company));
+async function freeCards(bms,bigs){
+  const out=[];
+  try{for(let i=0;i<bigs.length;i++){const bm=bms[i],lab=bigs.length>1?`photo ${i+1} of ${bigs.length}`:'the photo';
+    const rects=bm?findCardRects(bm):[];
+    if(rects.length>=2){for(let j=0;j<rects.length;j++){const crop=await cropCard(bm,rects[j],bigs[i],2000);
+        const c=parseCard(await ocrText(crop,`Reading card ${j+1} of ${rects.length} in ${lab}`));c.fb=crop;if(looksLikeCard(c))out.push(c)}continue}
+    let img=bigs[i];if(rects.length===1&&(rects[0][2]-rects[0][0])*(rects[0][3]-rects[0][1])<.6)img=await cropCard(bm,rects[0],bigs[i],2000);
+    const data=await ocrData(img,`Reading ${lab} on this phone`);
+    const dim=await new Promise(r=>{const im=new Image();im.onload=()=>r([im.naturalWidth,im.naturalHeight]);im.onerror=()=>r([1,1]);im.src=URL.createObjectURL(img)});
+    const cl=clusterLines(data,dim[0],dim[1]).map(x=>({...x,c:parseCard(x.text)})).filter(x=>looksLikeCard(x.c));
+    if(cl.length>=2){const ibm=await loadBm(img);for(const x of cl){x.c.fb=ibm?await cropCard(ibm,x.box.map((v,k)=>k<2?Math.max(0,v-.03):Math.min(1,v+.03)),img,2000):img;out.push(x.c)}}
+    else{const c=parseCard(String(data&&data.text||''));c.fb=img;if(c.company||c.contact||c.email||c.phone)out.push(c)}}}
+  catch(e){prog(null);$('#rmsg').textContent='The free reader could not start here ('+(e&&e.message||'error')+'). Switch “Reading” to Smart (Claude AI) and try again, or add manually.';return null}
+  out.forEach(c=>{c.on=true;c.free=true;c.url=URL.createObjectURL(c.fb)});return out}
+function headerGuess(rows){let best=0,bi=0;for(let i=0;i<Math.min(10,rows.length);i++){const g=guessMap(rows[i]||[]);const n=g.filter(f=>f!=='ignore').length;if(n>best){best=n;bi=i}}
+  return{head:best>=2?bi:-1,map:best>=2?guessMap(rows[bi]):(rows[0]||[]).map(()=>'ignore'),cc:'60'}}
+function setReadMode(m){readMode=m;try{localStorage.setItem('readMode',m)}catch(e){}$('#rmode').value=m;$('#rzh').closest('label').hidden=m!=='free'}
+$('#rmode').addEventListener('change',e=>setReadMode(e.target.value));
+$('#rzh').checked=readZh;$('#rzh').addEventListener('change',e=>{readZh=e.target.checked;try{localStorage.setItem('readZh',readZh?'1':'0')}catch(x){}});
+setReadMode(readMode);
+
+
+// ---------- QR codes on cards (WeChat, vCard, links) — read on the phone, free ----------
+let QRP=null;const loadQR=()=>QRP||(QRP=new Promise((ok,no)=>{if(window.jsQR)return ok(window.jsQR);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';sc.onload=()=>ok(window.jsQR);sc.onerror=()=>{QRP=null;no(new Error('QR reader could not load'))};document.head.appendChild(sc)}));
+async function readQR(blob){try{const jsQR=await loadQR();const bm=await loadBm(blob);if(!bm)return'';
+  for(const S of [1000,1600,700]){const k=Math.min(1,S/Math.max(bm.width,bm.height)),w=Math.round(bm.width*k),h=Math.round(bm.height*k);
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0,w,h);
+    const r=jsQR(g.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'attemptBoth'});if(r&&r.data)return r.data}}catch(e){}return''}
+const isWeChat=t=>/weixin\.qq\.com|u\.wechat\.com|wechat\.com\/|wxp:\/\//i.test(t);
+function applyQR(c,t,force){if(!t)return false;t=String(t).trim();const put=(k,v)=>{v=String(v||'').trim();if(v&&(force||!String(c[k]||'').trim()))c[k]=v};
+  if(/^BEGIN:VCARD/i.test(t)){const L=t.replace(/\r?\n[ \t]/g,'').split(/\r?\n/);const tels=[];
+    for(const l of L){const i=l.indexOf(':');if(i<0)continue;const key=l.slice(0,i).toUpperCase(),val=l.slice(i+1).replace(/\\([,;\\])/g,'$1').replace(/\\n/gi,' ').trim();const k=key.split(';')[0];
+      if(k==='FN')put('contact',val);else if(k==='N'&&!c.contact){const p=val.split(';');put('contact',[p[1],p[0]].filter(Boolean).join(' '))}
+      else if(k==='ORG')put('company',val.split(';').filter(Boolean).join(' '));else if(k==='TITLE')put('role',val);
+      else if(k==='TEL')tels.push({v:val,cell:/CELL|MOBILE/.test(key)});else if(k==='EMAIL')put('email',val);else if(k==='URL')put('website',val);
+      else if(k==='ADR'){const p=val.split(';');put('address',[p[2]].filter(Boolean).join(', '));put('city',[p[3],p[4]].filter(Boolean).join(', '));put('country',p[6])}
+      else if(k==='X-WECHAT'||k==='X-WEIXIN')put('wechat',val)}
+    const m=tels.find(x=>x.cell)||tels[0];if(m)put('phone',m.v);const rest=tels.filter(x=>x!==m).map(x=>x.v);
+    if(rest.length)c.notes=[c.notes,'Other numbers: '+rest.join(' · ')].filter(Boolean).join('\n');return true}
+  if(/^MECARD:/i.test(t)){const f={};t.slice(7).split(/;(?=[A-Z\-]+:)/).forEach(p=>{const i=p.indexOf(':');if(i>0){const k=p.slice(0,i).toUpperCase();(f[k]=f[k]||[]).push(p.slice(i+1).replace(/;+$/,''))}});
+    if(f.N)put('contact',f.N[0].split(',').reverse().join(' '));if(f.ORG)put('company',f.ORG[0]);if(f.TEL)put('phone',f.TEL[0]);if(f.EMAIL)put('email',f.EMAIL[0]);if(f.URL)put('website',f.URL[0]);if(f.ADR)put('address',f.ADR[0]);
+    if(f.TEL&&f.TEL.length>1)c.notes=[c.notes,'Other numbers: '+f.TEL.slice(1).join(' · ')].filter(Boolean).join('\n');return true}
+  if(isWeChat(t)){put('wechat',t);return true}
+  if(/^https?:\/\//i.test(t)){if(!c.website)c.website=t;else c.notes=[c.notes,'QR link: '+t].filter(Boolean).join('\n');return true}
+  c.notes=[c.notes,'QR: '+t.slice(0,300)].filter(Boolean).join('\n');return true}
+async function qrPass(cards){if(!cards||!cards.length)return;let i=0;
+  for(const c of cards){i++;prog(-1,`Checking QR codes ${i} of ${cards.length}…`);for(const b of [c.fb,c.bb])if(b){const t=await readQR(b);if(t){c.qr=t;applyQR(c,t,!!c.free)}}}}
+$('#scanclr').onclick=()=>{if(card)oldAssets.push(card);if(cardB)oldAssets.push(cardB);card='';cardB='';for(const el of [$('#scanimg'),$('#scanimg2')]){delete el.dataset.local;el.removeAttribute('src')}showSides();$('#scanmsg').textContent='';toast('Photos will be removed when you tap Save contact')};
+$('#qrin').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const f=$('#form');toast('Reading QR code…');
+  const t=await readQR(file);if(!t){toast('No QR code found — hold the camera closer and keep it sharp');return}
+  const tmp={};KEYS.forEach(k=>tmp[k]=f[k]?f[k].value:'');tmp.notes=f.notes.value;applyQR(tmp,t,false);
+  KEYS.forEach(k=>{if(f[k]&&tmp[k]!==f[k].value)f[k].value=tmp[k]});f.notes.value=tmp.notes||'';
+  toast(isWeChat(t)?'WeChat QR saved to the WeChat field':/^BEGIN:VCARD|^MECARD:/i.test(t)?'Contact details filled from the QR code':'QR read — see Website / Notes')});
+
+async function scan(files){
+  files=files.slice(0,6);
+  rcards=[];$('#rlist').innerHTML='';$('#rfoot').hidden=true;$('#rbackbar').hidden=true;$('#rmap').hidden=true;$('#rtitle').textContent='Reading name cards';
+  $('#rmsg').textContent='';$('#rprev').hidden=true;$('#rdlg').showModal();prog(5,`Step 1 of 3 · Preparing ${files.length>1?files.length+' photos':'photo'}…`);
+  const bms=[],bigs=[];for(const f of files){const bm=await loadBm(f);bms.push(bm);bigs.push(bm?await cut(bm,0,0,bm.width,bm.height,files.length>1?1600:2000):f)}
+  $('#rprev').src=URL.createObjectURL(bigs[0]);$('#rprev').hidden=false;
+  if(readMode==='free'||!smp){const fc=await freeCards(bms,bigs);if(!fc)return;
+    if(!fc.length){prog(null);$('#rmsg').textContent='No text could be read. Take a sharp, flat, well-lit photo of one card, or switch Reading to Smart (Claude AI).';return}rcards=fc}else{
+  let viaTwo=null;try{viaTwo=await twoPass(bms,bigs)}catch(e){viaTwo=null}
+  if(viaTwo&&viaTwo.length){rcards=viaTwo}else{
+  let out;
+  try{
+    let pct=15,seen=0;prog(15,'Step 2 of 3 · Claude is reading the cards…');
+    clearInterval(rtick);rtick=setInterval(()=>{if(pct<85){pct+=(85-pct)*.04;prog(pct,seen?`Step 2 of 3 · Reading… ${seen} card${seen===1?'':'s'} found so far`:'Step 2 of 3 · Claude is reading the cards…')}},500);
+    const res=await smp(`You read business/name cards for a vendor directory. You are given ${bigs.length} photo(s), numbered 1 to ${bigs.length} in the order attached. A photo may hold one card or several. Some cards have a BACK side with more details (phone, email, address, services); the back may sit beside the front in the same photo or be in a separate photo. Combine both sides of the same card into ONE object, matching them by company name, logo, design, colours or person. Return ONLY JSON: {"cards":[{...}]}, one object per physical card, ordered top-to-bottom then left-to-right. Each object has string keys ${KEYS.join(', ')}, plus "front": {"img": photo number, "box": [x0,y0,x1,y1]} and "back": {"img": photo number, "box": [x0,y0,x1,y1]} or null. box = that side's bounding box as fractions 0-1 of that photo's width and height. The front is the side with the person's name; if neither side has a name, the side with the logo. A back side alone (no matching front) still counts as a card. ${RULES()} Skip anything that is not a business card.`,{images:bigs,onText:({text})=>{const n=(String(text).match(/"company"\s*:/g)||[]).length;if(n>seen){seen=n;pct=Math.max(pct,Math.min(88,30+n*7))}}});
+    clearInterval(rtick);out=parseJ(res&&res.text);
+  }catch(e){clearInterval(rtick);prog(null);$('#rmsg').textContent=e&&e.code==='rate_limited'?'Too many scans just now, wait a minute and try again.':'Couldn’t read the photo ('+(e&&e.code||'error')+'). Try again, or add manually.';return}
+  rcards=(out&&Array.isArray(out.cards)?out.cards:Array.isArray(out)?out:[]).filter(c=>c&&typeof c==='object'&&(c.company||c.contact||c.email||c.phone));
+  if(!rcards.length){prog(null);$('#rmsg').textContent='No name card found. Try a sharper, flat, well-lit photo with the cards not overlapping.';return}
+  const side=async s=>{if(!s||typeof s!=='object')return null;const i=Math.min(Math.max((+s.img||1)-1,0),bigs.length-1);return await cropCard(bms[i],s.box,bigs[i])};
+  let ci=0;for(const c of rcards){ci++;prog(90+10*ci/rcards.length,`Step 3 of 3 · Cutting out card ${ci} of ${rcards.length}…`);for(const k of KEYS)c[k]=typeof c[k]==='string'?c[k].trim():'';c.on=true;
+    c.fb=await side(c.front)||(c.box?await cropCard(bms[0],c.box,bigs[0]):bigs[0]);c.bb=await side(c.back);
+    if(c.bb&&c.back&&c.front&&c.back.img===c.front.img&&JSON.stringify(c.back.box)===JSON.stringify(c.front.box))c.bb=null;
+    c.url=URL.createObjectURL(c.fb);c.urlB=c.bb?URL.createObjectURL(c.bb):''}
+  }
+  }
+  await qrPass(rcards);
+  rcards=pairBacks(rcards);
+  if(rcards.some(c=>c.err))$('#rmsg').dataset.err='1';
+  prog(100,`Done · ${rcards.length} card${rcards.length===1?'':'s'} read`);
+  if(rcards.length===1&&(findPerson(rcards[0])||(!findEx(rcards[0])&&!findInPeople(rcards[0])))){prog(null);
+    const c=rcards[0],p=findPerson(c),ex=findEx(c);$('#rdlg').close();let note='';
+    if(p){const ch=changes(p,c);openEdit(p);$('#dlgt').textContent='Update contact from new scan';oldAssets.push(p.card);if(c.bb)oldAssets.push(p.cardBack);
+      const f=$('#form');UPD.forEach(k=>{if(c[k])f[k].value=c[k]});note=ch.length?`Updated from the new scan — ${chText(ch)}. `:'Same details as before; card photo refreshed. '}
+    else{openEdit(null);$('#dlgt').textContent='New contact from card';const f=$('#form');KEYS.forEach(k=>{if(c[k])f[k].value=c[k]});if(c.notes)f.notes.value=c.notes;note=ex?`Note: “${ex.company}” is already in your list. `:''}
+    setLocal($('#scanimg'),c.fb);if(c.bb)setLocal($('#scanimg2'),c.bb);showSides();$('#scanmsg').textContent=note+'Saving card photo…';
+    $('#savebtn').disabled=true;card=await upCard(c.fb)||card;if(c.bb)cardB=await upCard(c.bb)||cardB;$('#savebtn').disabled=false;
+    $('#scanmsg').textContent=note+(c.bb?'Front and back read. ':'')+(c.free?'Read on your phone (free) — please check each field. ':'')+'Check the details, then Save. Has a back side? Tap “Add back side”.';
+    return}
+  $('#rtitle').textContent=`${rcards.length} name cards found`;$('#rprev').hidden=true;
+  $('#rmsg').textContent='Check each card (tap a card image to zoom in and double-check phone numbers), untick any you don’t want, then save. Cards with a back side? Lay all the backs out and take one photo.';$('#rfoot').hidden=false;$('#rbackbar').hidden=false;drawR();
+}
+function mergeBack(src,dst){for(const k of KEYS){const v=String(src[k]||'').trim();if(v&&!String(dst[k]||'').trim())dst[k]=v}
+  if(src.fb&&!dst.bb){dst.bb=src.fb;dst.urlB=src.url}else if(src.bb&&!dst.bb){dst.bb=src.bb;dst.urlB=src.urlB}}
+// a card with no person's name is usually a back side: attach it to a named card of the same company that has no back yet
+function coMatch(a,b){const x=norm(a),y=norm(b);return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=4&&(x.includes(y)||y.includes(x))))}
+function pairBacks(cards){const named=cards.filter(c=>c.contact);const out=[];
+  for(const c of cards){if(c.contact){out.push(c);continue}
+    const co=norm(c.company),web=String(c.website||'').toLowerCase().replace(/^https?:\/\/|^www\./g,'').split('/')[0];
+    const t=named.find(d=>!d.bb&&((co&&coMatch(d.company,c.company))||(web&&String(d.website||d.email||'').toLowerCase().includes(web))));
+    if(t){mergeBack(c,t)}else out.push(c)}
+  return out}
+function drawR(){
+  $('#rlist').innerHTML=rcards.map((c,i)=>{const ex=findEx(c);
+    return `<div class="rc${c.on?'':' off'}"><div class="rh">${c.url?`<img src="${c.url}" alt="Card ${i+1} front">`:`<span class="nop">${esc(c.src||'From file')}</span>`}${c.urlB?`<img data-bimg="${i}" src="${c.urlB}" alt="Card ${i+1} back">`:''}<div style="display:grid;gap:6px"><label class="chk"><input type="checkbox" data-ri="${i}" ${c.on?'checked':''}>Save card ${i+1}</label>${rcards.length>1?`<select data-backof="${i}" aria-label="Card ${i+1} is the back of" style="min-height:36px;font-size:13px;padding:4px 6px"><option value="">Not a back side</option>${rcards.map((d,j)=>j===i?'':`<option value="${j}">Back of card ${j+1}: ${esc((d.contact||d.company||'').slice(0,28))}</option>`).join('')}</select>`:''}<label class="btn ghost filebtn" style="min-height:36px;font-size:13px">${c.urlB?'Replace back':'+ Back side'}<input type="file" accept="image/*" data-back="${i}"></label></div></div>
+    ${['company','contact','role','phone','email','category','country'].map(k=>`<label${k==='company'?' style="grid-column:1/-1"':''}>${k[0].toUpperCase()+k.slice(1)}<input data-i="${i}" data-k="${k}" value="${esc(c[k])}"></label>`).join('')}
+    <p class="dup" data-st="${i}" style="color:var(--mute)">${c.maybeBack?'Looks like a back side — pick “Back of card …” above to join it to its front.':c.reading?'Reading back side in the background… you can keep going':c.err?'Couldn’t read this card. Please type the details or rescan it.':''}</p>
+    ${c.qr?`<p class="dup" style="color:var(--ok);grid-column:1/-1">QR code read${isWeChat(c.qr)?' (WeChat)':''}</p>`:''}${c.raw?`<details style="grid-column:1/-1;font-size:13px"><summary>Text read from the card (to copy from)</summary><pre style="white-space:pre-wrap;margin:6px 0 0">${esc(c.raw)}</pre></details>`:''}
+    ${(()=>{const p=findPerson(c);if(p){const ch=changes(p,c);return `<p class="dup" style="color:var(--ok)">Already saved: ${esc(p.contact||p.company)}. ${ch.length?'Will update with this new scan — '+esc(chText(ch)):'No changes; the card photo will be refreshed.'}</p>`}
+      return ex?`<p class="dup">“${esc(ex.company)}” is already in your list: this person will be added to its other contacts (or updated there). Untick “Combine” below to save separately.</p>`:''})()}</div>`}).join('');
+}
+$('#rlist').addEventListener('input',e=>{const t=e.target;if(t.dataset.k)rcards[+t.dataset.i][t.dataset.k]=t.value.trim()});
+$('#rlist').addEventListener('change',async e=>{const t=e.target;
+  if(t.dataset.backof!==undefined&&t.value!==''){const i=+t.dataset.backof,j=+t.value;const src=rcards[i],dst=rcards[j];if(!src||!dst)return;
+    mergeBack(src,dst);rcards.splice(i,1);$('#rtitle').textContent=`${rcards.length} name card${rcards.length===1?'':'s'} found`;drawR();toast(`Joined as the back of ${dst.contact||dst.company||'card '+(j+1)}`);return}
+  if(t.dataset.ri!==undefined){rcards[+t.dataset.ri].on=t.checked;t.closest('.rc').classList.toggle('off',!t.checked)}
+  else if(t.dataset.back!==undefined){const i=+t.dataset.back,file=t.files[0];if(!file)return;const c=rcards[i];
+    const{bm,blob}=await prepSide(file);c.bb=blob;c.urlB=URL.createObjectURL(blob);c.reading=true;drawR();
+    c.job=(async()=>{let n=0;try{const fl=await readBlob(blob);
+      n=fillEmpty(null,fl,k=>c[k],(k,v)=>{c[k]=v;const el=$('#rlist').querySelector(`[data-i="${i}"][data-k="${k}"]`);if(el&&!el.value.trim())el.value=v});
+      const cr=await cropCard(bm,fl.box,null);if(cr){c.bb=cr;c.urlB=URL.createObjectURL(cr);const im=$('#rlist').querySelector(`[data-bimg="${i}"]`);if(im)im.src=c.urlB}}catch(x){}
+      c.reading=false;c.job=null;const st=$('#rlist').querySelector(`[data-st="${i}"]`);if(st)st.textContent=n?`Back read: ${n} field${n===1?'':'s'} filled`:'Back side attached';})();
+  }});
+const line=c=>[c.contact,c.role,c.phone,c.email].filter(Boolean).join(' · ');
+const nm=x=>String(x||'').toLowerCase().replace(/[^a-z一-鿿]/g,'');
+const sameName=(a,b)=>{a=nm(a);b=nm(b);return !!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=5&&(a.includes(b)||b.includes(a))))};
+const sameMail=(a,b)=>!!a&&!!b&&String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+// the vendor whose MAIN contact is this card's person
+const findPerson=c=>vendors.find(v=>sameMail(v.email,c.email)||(norm(v.company)&&norm(v.company)===norm(c.company)&&sameName(v.contact,c.contact)));
+const UPD=KEYS.filter(k=>k!=='category');
+function changes(v,c){return UPD.filter(k=>c[k]&&String(c[k]).trim()!==String(v[k]||'').trim()).map(k=>({k,from:v[k]||'',to:c[k]}))}
+const LBL={company:'Company',contact:'Name',role:'Role',phone:'Phone',whatsapp:'WhatsApp',wechat:'WeChat',email:'Email',website:'Website',address:'Address',city:'City',country:'Country',services:'Services'};
+const chText=ch=>ch.map(x=>x.from?`${LBL[x.k]}: ${x.from} → ${x.to}`:`${LBL[x.k]}: ${x.to} (new)`).join('; ');
+function upsertOther(others,c){const L=String(others||'').split('\n').filter(Boolean);const i=L.findIndex(l=>(c.email&&l.toLowerCase().includes(c.email.toLowerCase()))||sameName(l.split(' · ')[0],c.contact));
+  if(i>=0)L[i]=line(c);else L.push(line(c));return L.join('\n')}
+const oldAssets=[];const dropOld=()=>{trash(oldAssets.splice(0))};
+
+$('#rsave').onclick=async()=>{act('Save scanned cards');
+  const pick=rcards.filter(c=>c.on&&(c.company||c.contact));if(!pick.length){toast('Nothing selected');return}
+  const b=$('#rsave');b.disabled=true;b.textContent='Saving…';
+  if(backAllJob){prog(-1,'Finishing back sides…');await backAllJob}
+  const jobs=rcards.map(c=>c.job).filter(Boolean);if(jobs.length){prog(-1,`Finishing ${jobs.length} back side${jobs.length===1?'':'s'}…`);await Promise.all(jobs)}
+  const groups=[];for(const c of pick){const g=$('#rcomb').checked&&norm(c.company)?groups.find(g=>norm(g[0].company)===norm(c.company)):null;g?g.push(c):groups.push([c])}
+  oldAssets.length=0;let made=0,merged=0,gi=0;$('#rlist').querySelectorAll('input').forEach(x=>x.disabled=true);
+  for(const g0 of groups){const g=pairBacks(g0);if(!g.length)continue;
+    gi++;prog(100*(gi-1)/groups.length,`Saving ${gi} of ${groups.length} · ${g[0].company||g[0].contact}`);b.textContent=`Saving ${gi}/${groups.length}…`;
+    const ex=g.map(findPerson).find(Boolean)||g.map(findInPeople).find(Boolean)||($('#rcomb').checked?findEx(g[0]):null);
+    if(ex){const rec={...ex};delete rec.id;
+      for(const c of g){
+        if(sameMail(rec.email,c.email)||sameName(rec.contact,c.contact)){
+          UPD.forEach(k=>{if(c[k])rec[k]=c[k]});if(!rec.category&&c.category)rec.category=c.category;
+          const nf=await upCard(c.fb);if(nf){oldAssets.push(rec.card);rec.card=nf}
+          if(c.bb){const nb=await upCard(c.bb);if(nb){oldAssets.push(rec.cardBack);rec.cardBack=nb}}
+        }else if(c.contact)await upsertPerson(rec,c,c.fb,c.bb);
+      }
+      rec.updated=Date.now();await save(rec,ex.id);merged++}
+    else{const main=g[0],rec={};F.forEach(k=>rec[k]='');KEYS.forEach(k=>rec[k]=main[k]||'');rec.relation=main.relation||$('#rrel').value.trim()||'Vendor';rec.status='Active';rec.rating=0;for(const k of ['status','terms','regno','notes'])if(main[k])rec[k]=main[k];
+      rec.others='';for(const c of g.slice(1))await upsertPerson(rec,c,c.fb,c.bb);rec.card=await upCard(main.fb);rec.cardBack=main.bb?await upCard(main.bb):'';rec.created=Date.now();rec.updated=Date.now();
+      await save(rec,'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));made++}
+  }
+  dropOld();
+  prog(100,`Saved ${groups.length} of ${groups.length}`);await new Promise(r=>setTimeout(r,500));
+  b.disabled=false;b.textContent='Save contacts';prog(null);$('#rdlg').close();
+  closeTxn();toast([made&&`${made} vendor${made===1?'':'s'} added`,merged&&`${merged} updated`].filter(Boolean).join(', ')||'Saved');
+};
+$('#backall').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length&&smp&&!backAllJob)backAll(fs)});
+$('#rlist').addEventListener('click',e=>{const im=e.target.closest('.rh img');if(im){$('#imgvimg').src=im.src;$('#imgv').showModal()}});
+
+// ---------- Excel / CSV smart import ----------
+let XLP=null;const loadXL=()=>XLP||(XLP=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{XLP=null;no(new Error('Excel reader could not load'))};document.head.appendChild(sc)}));
+const XF=['ignore','company','relation','contact','role','phone','whatsapp','wechat','email','website','address','city','country','services','category','status','terms','regno','notes'];
+const XL={relation:'Relationship',company:'Company',contact:'Contact name',role:'Role / title',phone:'Phone',whatsapp:'WhatsApp',wechat:'WeChat',email:'Email',website:'Website',address:'Address',city:'City / state',country:'Country',services:'Products & services',category:'Category',status:'Status',terms:'Payment terms',regno:'Reg. no.',notes:'Notes',ignore:'— Ignore —'};
+let xsheets=[];// [{name, rows, head, map, cc}]
+const cellStr=v=>v==null?'':typeof v==='number'?(Number.isInteger(v)?v.toFixed(0):String(v)):String(v).trim();
+function normPhone(v,cc){let s=String(v||'').trim();if(!s)return'';const parts=s.split(/[\/,;]| or /i).map(x=>x.trim()).filter(Boolean);s=parts[0]||s;
+  if(/^\+/.test(s))return s;let d=s.replace(/\D/g,'');if(!d)return s;
+  if(d.startsWith('00'))return '+'+d.slice(2);if(cc&&d.startsWith(cc)&&d.length>=cc.length+7)return '+'+d;
+  if(d.startsWith('0'))return cc?'+'+cc+d.slice(1):s;if(cc&&d.length>=8&&d.length<=10)return '+'+cc+d;return s}
+function guessMap(head){return head.map(h=>{h=String(h||'').toLowerCase();
+  if(/e-?mail/.test(h))return'email';if(/whats/.test(h))return'whatsapp';if(/wechat|weixin|微信/.test(h))return'wechat';if(/mobile|phone|tel|contact no|hp\b|handphone/.test(h))return'phone';
+  if(/company|vendor|supplier|organi[sz]ation|syarikat|公司|partner name/.test(h))return'company';if(/title|position|role|designation|jawatan/.test(h))return'role';
+  if(/name|person|pic\b|contact/.test(h))return'contact';if(/web|url|site/.test(h))return'website';if(/country|negara/.test(h))return'country';
+  if(/city|state|town|negeri|bandar/.test(h))return'city';if(/address|alamat/.test(h))return'address';if(/service|product|scope|offering/.test(h))return'services';
+  if(/categor|industry|type|sector/.test(h))return'category';if(/status/.test(h))return'status';if(/term|payment/.test(h))return'terms';if(/reg|ssm|brn/.test(h))return'regno';
+  if(/note|remark|comment/.test(h))return'notes';return'ignore'})}
+async function smartMap(rows){
+  const sample=rows.slice(0,15).map(r=>r.slice(0,30).map(c=>cellStr(c).slice(0,60)));
+  try{const out=await ask(`You map spreadsheet columns into a vendor contact directory. First rows of a sheet (0-based rows, array of cells): ${JSON.stringify(sample)}. Return ONLY minified JSON {"headerRow": index of the header row or -1 if there is none, "map": [one field per column, in order], "cc": the most likely default phone country calling code as digits, e.g. "60"}. Fields: ${XF.join(',')}. Use "contact" for the person's name, "company" for the organisation, "notes" for useful columns that fit nothing else, "ignore" for empty, serial-number or irrelevant columns. If one column holds the person's full name split across first/last-name columns, map both to "contact".`,[],'quick');
+    if(out&&Array.isArray(out.map))return{head:+out.headerRow,map:out.map.map(f=>XF.includes(f)?f:'ignore'),cc:String(out.cc||'').replace(/\D/g,'')}}catch(e){}
+  return{head:0,map:guessMap(rows[0]||[]),cc:'60'};
+}
+function rowsToCards(){
+  const out=[];
+  for(const sh of xsheets){const headRow=sh.head>=0?sh.rows[sh.head]||[]:[];
+    for(let r=sh.head+1;r<sh.rows.length;r++){const row=sh.rows[r]||[];const c={on:true,src:`${sh.name} · row ${r+1}`};KEYS.forEach(k=>c[k]='');c.notes='';c.status='';c.terms='';c.regno='';
+      sh.map.forEach((f,i)=>{const v=cellStr(row[i]);if(!v||f==='ignore')return;
+        if(f==='notes'){c.notes+=(c.notes?'\n':'')+(headRow[i]?cellStr(headRow[i])+': ':'')+v}
+        else if(f==='contact'&&c.contact)c.contact+=' '+v;else if(c[f])c[f]+=', '+v;else c[f]=v});
+      if(c.phone)c.phone=normPhone(c.phone,sh.cc);if(c.whatsapp)c.whatsapp=normPhone(c.whatsapp,sh.cc);
+      if(c.email){const m=c.email.match(/[^\s,;<>]+@[^\s,;<>]+/);c.email=m?m[0]:c.email}
+      if(c.company||c.contact||c.email||c.phone)out.push(c)}}
+  return out;
+}
+function drawMap(){
+  $('#rmap').hidden=false;$('#rmap').innerHTML=`<p style="margin:0 0 8px;font-weight:600">Column matching — check and change if needed</p>`+xsheets.map((sh,si)=>{const head=sh.head>=0?sh.rows[sh.head]||[]:[];const ex=sh.rows[sh.head+1]||[];
+    return `<div class="xm"><b>${esc(sh.name)}</b><span class="note" style="margin:0"> · ${Math.max(0,sh.rows.length-sh.head-1)} rows</span>${sh.map.map((f,i)=>`<label><span>${esc(cellStr(head[i])||'Column '+(i+1))}<small>${esc(cellStr(ex[i]).slice(0,40))}</small></span><select data-xs="${si}" data-xc="${i}">${XF.map(o=>`<option value="${o}" ${o===f?'selected':''}>${XL[o]}</option>`).join('')}</select></label>`).join('')}</div>`}).join('');
+}
+function showImport(){rcards=rowsToCards();$('#rtitle').textContent=`${rcards.length} contact${rcards.length===1?'':'s'} found in the file`;
+  $('#rmsg').textContent=rcards.length?'Check the details, untick any you don’t want, then save. Existing contacts are updated, not duplicated.':'No contacts found — change the column matching above.';$('#rfoot').hidden=!rcards.length;drawR()}
+$('#rmap').addEventListener('change',e=>{const t=e.target;if(t.dataset.xs===undefined)return;xsheets[+t.dataset.xs].map[+t.dataset.xc]=t.value;showImport()});
+async function importSheet(file){
+  rcards=[];xsheets=[];$('#rlist').innerHTML='';$('#rfoot').hidden=true;$('#rbackbar').hidden=true;$('#rprev').hidden=true;$('#rmap').hidden=true;
+  $('#rtitle').textContent='Reading spreadsheet';$('#rmsg').textContent='';$('#rdlg').showModal();prog(10,'Opening the file…');
+  try{const X=await loadXL();const wb=X.read(await file.arrayBuffer(),{type:'array'});
+    for(const name of wb.SheetNames){const rows=X.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''}).filter(r=>r.some(c=>cellStr(c)));if(rows.length>=1)xsheets.push({name,rows})}
+  }catch(e){prog(null);$('#rmsg').textContent='Couldn’t open that file ('+(e&&e.message||'error')+'). Use .xlsx, .xls or .csv.';return}
+  if(!xsheets.length){prog(null);$('#rmsg').textContent='That file has no data.';return}
+  const stop=ticker(sec=>prog(-1,`Smart-matching columns… ${sec}s`));
+  await pool(xsheets,3,async sh=>{const m=(smp&&readMode==='smart')?await smartMap(sh.rows):headerGuess(sh.rows);sh.head=Math.min(Math.max(isFinite(m.head)?m.head:0,-1),sh.rows.length-1);
+    const w=Math.max(...sh.rows.slice(0,50).map(r=>r.length));sh.map=Array.from({length:w},(_,i)=>m.map[i]||'ignore');sh.cc=m.cc||'60'});
+  stop();prog(null);drawMap();showImport();
+}
+$('#xlin').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importSheet(f)});
+
+// paste a card image (e.g. copied from WhatsApp) or drop files on the page
+const pb=$('#pastebox');
+pb.addEventListener('paste',e=>{const items=[...(e.clipboardData&&e.clipboardData.items||[])];const files=items.filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);
+  e.preventDefault();pb.textContent='';pb.blur();
+  if(files.length)scan(files);else toast('No image on the clipboard — in WhatsApp, long-press the card photo and tap Copy first')});
+pb.addEventListener('input',()=>{const img=pb.querySelector('img');pb.textContent='';if(img)toast('Please use Paste from the menu so the image can be read')});
+pb.addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey))e.preventDefault()});
+let dragN=0;
+document.addEventListener('dragenter',e=>{if([...(e.dataTransfer&&e.dataTransfer.types||[])].includes('Files')){dragN++;document.body.classList.add('drop')}});
+document.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;document.body.classList.remove('drop')}});
+document.addEventListener('dragover',e=>{if(document.body.classList.contains('drop'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(!document.body.classList.contains('drop'))return;e.preventDefault();dragN=0;document.body.classList.remove('drop');
+  const fs=[...(e.dataTransfer.files||[])];const imgs=fs.filter(f=>/^image\//.test(f.type));const xl=fs.find(f=>/\.(xlsx|xls|csv)$/i.test(f.name));
+  if(imgs.length)scan(imgs);else if(xl)importSheet(xl);else toast('Drop name card photos or an Excel file')});
+$('#scanin').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)scan(fs)});
+$('#attachin').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';attach(f)});
+const dl=document.createElement('datalist');dl.id='catlist';document.body.appendChild(dl);
+render();
+
+let splitTried=false;
+async function splitOnce(){
+  if(splitTried||readOnly||local||!db)return;splitTried=true;
+  if(!vendors.some(v=>String(v.others||'').trim()))return;
+  const ref=db.doc('meta/split');let lease;try{lease=await ref.acquire({holder:'s'+Math.random().toString(36).slice(2),ttlMs:120000})}catch(e){return}
+  if(!lease||!lease.acquired)return;
+  try{const d=await ref.get();if(d.exists&&d.data().done)return}catch(e){return}
+  const seen=new Set(vendors.map(v=>String(v.email||'').toLowerCase()).filter(Boolean));
+  const seenName=new Set(vendors.map(v=>norm(v.company)+'|'+nm(v.contact)));
+  let made=0;$('#status').textContent='Splitting combined contacts into separate profiles…';
+  for(const v of vendors.filter(v=>String(v.others||'').trim())){
+    for(const l of String(v.others).split('\n').map(x=>x.trim()).filter(Boolean)){
+      const parts=l.split(' · ').map(x=>x.trim()).filter(Boolean);const email=parts.find(x=>x.includes('@'))||'';
+      const phone=parts.find(x=>!x.includes('@')&&/^\+?\d[\d\s()-]{6,}$/.test(x))||'';const name=parts[0]||'';
+      const role=parts.slice(1).filter(x=>x!==email&&x!==phone).join(' · ');
+      const key=norm(v.company)+'|'+nm(name);
+      if((email&&seen.has(email.toLowerCase()))||(!email&&seenName.has(key))||!name)continue;
+      if(email)seen.add(email.toLowerCase());seenName.add(key);
+      const rec={};F.forEach(k=>rec[k]='');
+      for(const k of ['company','category','status','address','city','country','website','services','terms','regno'])rec[k]=v[k]||'';
+      Object.assign(rec,{contact:name,role,phone,email,rating:0,card:'',cardBack:'',created:Date.now(),updated:Date.now()});
+      await save(rec,'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));made++;
+    }
+    const keep={...v};delete keep.id;keep.others='';keep.updated=Date.now();await save(keep,v.id);
+  }
+  try{await ref.set({done:true,at:Date.now(),made})}catch(e){}
+  $('#status').textContent='Synced · changes save for everyone you share this with.';
+  if(made)toast(`Split into ${made} separate contact profile${made===1?'':'s'}`);
+}
+
+let unsplitTried=false;
+async function unsplitOnce(){
+  if(unsplitTried||readOnly||local||!db)return;unsplitTried=true;
+  let meta;try{const d=await db.doc('meta/split').get();if(!d.exists)return;meta=d.data()}catch(e){return}
+  if(!meta||!meta.done||meta.undone)return;
+  const ref=db.doc('meta/unsplit');let lease;try{lease=await ref.acquire({holder:'u'+Math.random().toString(36).slice(2),ttlMs:120000})}catch(e){return}
+  if(!lease||!lease.acquired)return;
+  try{const d=await ref.get();if(d.exists&&d.data().done)return}catch(e){return}
+  const t1=+meta.at,t0=t1-600000;const inWin=t=>+t>=t0&&+t<=t1+5000;
+  const made=vendors.filter(v=>inWin(v.created)&&!v.card&&!v.cardBack&&!(Array.isArray(v.files)&&v.files.length));
+  const madeIds=new Set(made.map(v=>v.id));let back=0,kept=0;
+  $('#status').textContent='Combining contacts back under their companies…';
+  const byParent=new Map();
+  for(const v of made){
+    if(+v.updated>t1+60000){kept++;continue}
+    const parent=vendors.find(p=>!madeIds.has(p.id)&&p.company===v.company&&inWin(p.updated))||vendors.find(p=>!madeIds.has(p.id)&&norm(p.company)===norm(v.company));
+    if(!parent){kept++;continue}
+    if(!byParent.has(parent.id))byParent.set(parent.id,{parent,kids:[]});byParent.get(parent.id).kids.push(v);
+  }
+  for(const{parent,kids}of byParent.values()){
+    const rec={...vendors.find(x=>x.id===parent.id)||parent};delete rec.id;
+    for(const k of kids)await upsertPerson(rec,k,null,null);
+    rec.updated=Date.now();await save(rec,parent.id);
+    for(const k of kids){await remove(k.id);back++}
+  }
+  try{await ref.set({done:true,at:Date.now(),back,kept})}catch(e){}
+  try{await db.doc('meta/split').set({...meta,undone:true})}catch(e){}
+  $('#status').textContent='Synced · changes save for everyone you share this with.';
+  if(back)toast(`Combined ${back} contact${back===1?'':'s'} back under their companies${kept?` · ${kept} kept separate (edited since)`:''}`);
+}
+
+function parseLine(l){const parts=String(l).split(' · ').map(x=>x.trim()).filter(Boolean);const email=parts.find(x=>x.includes('@'))||'';
+  const phone=parts.find(x=>!x.includes('@')&&/^\+?\d[\d\s()-]{6,}$/.test(x))||'';return{contact:parts[0]||'',role:parts.slice(1).filter(x=>x!==email&&x!==phone).join(' · '),phone,email}}
+function peopleOf(v){if(Array.isArray(v.people)&&v.people.length)return v.people.filter(p=>p&&typeof p==='object');return String(v.others||'').split('\n').map(x=>x.trim()).filter(Boolean).map(parseLine)}
+const pLine=p=>[p.contact,p.role,p.phone,p.email].filter(Boolean).join(' · ');
+function setPeople(rec,ps){rec.people=ps.map(p=>({contact:String(p.contact||''),role:String(p.role||''),phone:String(p.phone||''),email:String(p.email||''),card:String(p.card||''),cardBack:String(p.cardBack||'')}));rec.others=rec.people.map(pLine).join('\n')}
+function samePerson(p,c){return sameMail(p.email,c.email)||sameName(p.contact,c.contact)}
+async function upsertPerson(rec,c,fb,bb){const ps=peopleOf(rec).map(p=>({...p}));let i=ps.findIndex(p=>samePerson(p,c));if(i<0){ps.push({});i=ps.length-1}
+  for(const k of ['contact','role','phone','email'])if(c[k])ps[i][k]=c[k];
+  if(fb){const id=await upCard(fb);if(id){if(ps[i].card)oldAssets.push(ps[i].card);ps[i].card=id}}
+  if(bb){const id=await upCard(bb);if(id){if(ps[i].cardBack)oldAssets.push(ps[i].cardBack);ps[i].cardBack=id}}
+  setPeople(rec,ps)}
+function findInPeople(c){return vendors.find(v=>peopleOf(v).some(p=>sameMail(p.email,c.email)||(norm(v.company)&&norm(v.company)===norm(c.company)&&sameName(p.contact,c.contact))))}
+function goLocal(){local=true;try{vendors=JSON.parse(localStorage.getItem('vendors')||'[]')}catch(e){vendors=[]}$('#status').textContent='Saved on this device only (shared storage unavailable here).';render()}
+(async()=>{
+  try{db=window.claude&&await window.claude.use('db')}catch(e){db=null}
+  try{smp=await window.claude.use('sample')}catch(e){smp=null}
+  if(!smp){setReadMode('free');$('#rmode').closest('label').hidden=true}
+  try{dlc=await window.claude.use('downloads')}catch(e){dlc=null}
+  try{gd=await window.claude.use('mcp')}catch(e){gd=null}
+  if(!gd){$('#bkgd').hidden=true;$('#bkgdall').hidden=true;$('#autogdl').hidden=true}
+  try{assets=await window.claude.use('assets')}catch(e){assets=null}
+  if(!assets)$('#attachin').closest('label').hidden=true;
+  if(!db){goLocal();return}
+  col=db.collection('vendors');
+  db.doc('meta/backup').get().then(d=>{if(d.exists){lastBk=d.data();showBk()}}).catch(()=>{});
+  const timer=setTimeout(()=>{$('#status').textContent='Vendor list can’t be reached yet — it may be out of date.';$('#status').classList.add('warn')},10000);
+  col.onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){clearTimeout(timer);setTimeout(unsplitOnce,1500);$('#status').textContent='Synced · changes save for everyone you share this with.';$('#status').classList.remove('warn')}
+    vendors=snap.docs.map(d=>({...d.data(),id:d.id}));
+    for(const id of [...sel])if(!vendors.some(v=>v.id===id))sel.delete(id);updSel();render();
+  },err=>{clearTimeout(timer);$('#status').textContent='Could not load shared vendors ('+(err&&err.code||'error')+').';$('#status').classList.add('warn')});
+  try{const u=await window.claude.use('user');if(u&&u.id&&db&&!local){const uid=await u.id();if(uid)loadHistory(uid)}if(u&&u.can){const w=await u.can('data.write');if(w===false){readOnly=true;$('#addbtn').hidden=true;$('#doimp').hidden=true;render()}}}catch(e){}
+})();
+}
+</script>
+</body>
+</html>
