@@ -1,11 +1,10 @@
-// 1) In Firebase console: Project settings > General > Your apps > Web app (</>) > copy the config.
-// 2) Paste the values below, replacing every PASTE_... text. These values are not secret;
-//    access is protected by the sign-in and the rules in firestore.rules.
+// Firebase web config for project "connecthub-ade74".
+// These values are not secret; access is protected by Google sign-in and the rules in firestore.rules.
 window.FIREBASE_CONFIG = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  storageBucket: "PASTE_PROJECT_ID.appspot.com",
-  messagingSenderId: "PASTE_SENDER_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyCbXqvYHQtfRfuToeLS2mH2YY-sh-hmNK0",
+  authDomain: "connecthub-ade74.firebaseapp.com",
+  projectId: "connecthub-ade74",
+  storageBucket: "connecthub-ade74.firebasestorage.app",
+  messagingSenderId: "1056946524932",
+  appId: "1:1056946524932:web:688d72be4463fc4ce0f651"
 };

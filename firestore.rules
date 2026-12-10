@@ -5,7 +5,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function allowed() {
       return request.auth != null
-        && request.auth.token.email in ['YOUR_EMAIL@gmail.com'];
+        && request.auth.token.email in ['tanhuitat@gmail.com'];
     }
     match /vendors/{id}   { allow read, write: if allowed(); }
     match /meta/{id}      { allow read, write: if allowed(); }
