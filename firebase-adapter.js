@@ -180,13 +180,75 @@
     }
   };
 
+  // ---------- Smart reading: Google Gemini via Firebase AI Logic ----------
+  // Same call shape the app used with Claude: sample(prompt, {images:[Blob], modelTier}) -> {text}.
+  var GS = 'https://www.gstatic.com/firebasejs/' + (cfg.sdkVersion || '13.5.0') + '/';
+  var modelP = null;
+  function getModel() {
+    if (!modelP) {
+      modelP = Promise.all([import(GS + 'firebase-app.js'), import(GS + 'firebase-ai.js'), import(GS + 'firebase-app-check.js')])
+        .then(function (m) {
+          var A = m[0], AI = m[1], AC = m[2];
+          var app = A.initializeApp(cfg, 'gemini');
+          if (cfg.recaptchaKey) {
+            AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(cfg.recaptchaKey), isTokenAutoRefreshEnabled: true });
+          }
+          var ai = AI.getAI(app, { backend: new AI.GoogleAIBackend() });
+          return AI.getGenerativeModel(ai, {
+            model: cfg.aiModel || 'gemini-4-hydrogen',
+            generationConfig: { temperature: 0, responseMimeType: 'application/json' }
+          });
+        });
+      modelP.catch(function () { modelP = null; });
+    }
+    return modelP;
+  }
+  function b64(blob) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(String(r.result).split(',')[1]); };
+      r.onerror = rej; r.readAsDataURL(blob);
+    });
+  }
+  function aiErr(e) {
+    var msg = String((e && (e.message || e.code)) || e), x = new Error(msg);
+    x.code = /429|RESOURCE_EXHAUSTED|quota/i.test(msg) ? 'rate_limited'
+      : /503|UNAVAILABLE|overloaded|network|Failed to fetch/i.test(msg) ? 'unavailable'
+      : /app.?check|PERMISSION_DENIED|403|API has not been used|disabled/i.test(msg) ? 'not_set_up' : 'ai_error';
+    return x;
+  }
+  function sample(prompt, opts) {
+    opts = opts || {};
+    return getModel().then(function (model) {
+      return Promise.all((opts.images || []).map(function (b) {
+        return b64(b).then(function (d) { return { inlineData: { data: d, mimeType: b.type || 'image/jpeg' } }; });
+      })).then(function (parts) {
+        return model.generateContent([prompt].concat(parts));
+      });
+    }).then(function (r) {
+      var text = r.response.text();
+      if (opts.onText) { try { opts.onText({ text: text }); } catch (e) {} }
+      return { text: text };
+    }, function (e) { throw aiErr(e); });
+  }
+  // One tiny test call per session so the app can fall back to the free reader quickly.
+  var okP = null, okAt = 0;
+  window.aiReady = function () {
+    if (okP && (okAt === 0 || Date.now() - okAt < 60000)) return okP;
+    okAt = 0;
+    okP = userP.then(function () { return sample('Reply with {"ok":true}'); })
+      .then(function () { return true; }, function (e) { console.warn('Gemini not available:', e.code, e.message); okAt = Date.now(); return false; });
+    return okP;
+  };
+
   window.claude = {
     use: function (name) {
+      if (name === 'sample') return userP.then(function () { return sample; });
       if (name === 'db') return userP.then(function () { return db; });
       if (name === 'user') return userP.then(function () { return user; });
       if (name === 'assets') return userP.then(function () { return assets; });
       if (name === 'downloads') return Promise.resolve(downloads);
-      return Promise.resolve(null); // no Claude AI (free reader only), no Google Drive connector
+      return Promise.resolve(null); // no Google Drive connector
     }
   };
 })();
