@@ -6,5 +6,8 @@ window.FIREBASE_CONFIG = {
   projectId: "connecthub-ade74",
   storageBucket: "connecthub-ade74.firebasestorage.app",
   messagingSenderId: "1056946524932",
-  appId: "1:1056946524932:web:688d72be4463fc4ce0f651"
+  appId: "1:1056946524932:web:688d72be4463fc4ce0f651",
+  // Smart reading (Gemini via Firebase AI Logic): App Check site key (public) and model
+  recaptchaKey: "6LcONUQuAAAAAIFT_3YzsbvjbIyP03Rg7ngUkgpd",
+  aiModel: "gemini-4-hydrogen"
 };
