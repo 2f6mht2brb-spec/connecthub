@@ -9,5 +9,5 @@ window.FIREBASE_CONFIG = {
   appId: "1:1056946524932:web:688d72be4463fc4ce0f651",
   // Smart reading (Gemini via Firebase AI Logic): App Check site key (public) and model
   recaptchaKey: "6LcONUQuAAAAAIFT_3YzsbvjbIyP03Rg7ngUkgpd",
-  aiModel: "gemini-4-hydrogen"
+  aiModels: ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
 };

@@ -183,10 +183,12 @@
   // ---------- Smart reading: Google Gemini via Firebase AI Logic ----------
   // Same call shape the app used with Claude: sample(prompt, {images:[Blob], modelTier}) -> {text}.
   var GS = 'https://www.gstatic.com/firebasejs/' + (cfg.sdkVersion || '13.5.0') + '/';
-  var modelP = null;
-  function getModel() {
-    if (!modelP) {
-      modelP = Promise.all([import(GS + 'firebase-app.js'), import(GS + 'firebase-ai.js'), import(GS + 'firebase-app-check.js')])
+  // Free (no-billing) Gemini models, tried in order: if one is busy (429/overloaded) the next is used.
+  var MODELS = cfg.aiModels || ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+  var aiP = null, firstOK = 0;
+  function getAI() {
+    if (!aiP) {
+      aiP = Promise.all([import(GS + 'firebase-app.js'), import(GS + 'firebase-ai.js'), import(GS + 'firebase-app-check.js')])
         .then(function (m) {
           var A = m[0], AI = m[1], AC = m[2];
           var app = A.initializeApp(cfg, 'gemini');
@@ -194,14 +196,13 @@
             AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(cfg.recaptchaKey), isTokenAutoRefreshEnabled: true });
           }
           var ai = AI.getAI(app, { backend: new AI.GoogleAIBackend() });
-          return AI.getGenerativeModel(ai, {
-            model: cfg.aiModel || 'gemini-4-hydrogen',
-            generationConfig: { temperature: 0, responseMimeType: 'application/json' }
+          return MODELS.map(function (name) {
+            return AI.getGenerativeModel(ai, { model: name, generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
           });
         });
-      modelP.catch(function () { modelP = null; });
+      aiP.catch(function () { aiP = null; });
     }
-    return modelP;
+    return aiP;
   }
   function b64(blob) {
     return new Promise(function (res, rej) {
@@ -219,17 +220,25 @@
   }
   function sample(prompt, opts) {
     opts = opts || {};
-    return getModel().then(function (model) {
-      return Promise.all((opts.images || []).map(function (b) {
-        return b64(b).then(function (d) { return { inlineData: { data: d, mimeType: b.type || 'image/jpeg' } }; });
-      })).then(function (parts) {
-        return model.generateContent([prompt].concat(parts));
-      });
-    }).then(function (r) {
-      var text = r.response.text();
+    return Promise.all([getAI(), Promise.all((opts.images || []).map(function (b) {
+      return b64(b).then(function (d) { return { inlineData: { data: d, mimeType: b.type || 'image/jpeg' } }; });
+    }))]).then(function (r) {
+      var models = r[0], parts = [prompt].concat(r[1]), last = null;
+      function attempt(k) {
+        if (k >= models.length) throw last;
+        var i = (firstOK + k) % models.length;
+        return models[i].generateContent(parts).then(function (res) { firstOK = i; return res; }, function (e) {
+          last = aiErr(e);
+          if (last.code === 'rate_limited' || last.code === 'unavailable') return attempt(k + 1);
+          throw last;
+        });
+      }
+      return attempt(0);
+    }).then(function (res) {
+      var text = res.response.text();
       if (opts.onText) { try { opts.onText({ text: text }); } catch (e) {} }
       return { text: text };
-    }, function (e) { throw aiErr(e); });
+    }, function (e) { throw e && e.code ? e : aiErr(e); });
   }
   // One tiny test call per session so the app can fall back to the free reader quickly.
   var okP = null, okAt = 0;
