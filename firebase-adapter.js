@@ -39,11 +39,18 @@
         gate.querySelector('#gsign').onclick = function () {
           var p = new firebase.auth.GoogleAuthProvider();
           p.setCustomParameters({ prompt: 'select_account' });
-          var standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-          (standalone ? auth.signInWithRedirect(p) : auth.signInWithPopup(p).catch(function (e) {
-            if (/popup/.test(e.code || '')) return auth.signInWithRedirect(p);
+          // Popup first everywhere: on iPhone, redirect sign-in loses the result because Safari blocks
+          // the firebaseapp.com storage it relies on (the page just comes back to this screen).
+          var m = gate.querySelector('#gmsg'); m.textContent = 'Opening Google sign-in…';
+          auth.signInWithPopup(p).catch(function (e) {
+            var c = e.code || '';
+            if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') return auth.signInWithRedirect(p);
             throw e;
-          })).catch(function (e) { gate.querySelector('#gmsg').textContent = 'Sign-in failed: ' + (e.message || e.code); });
+          }).catch(function (e) {
+            var c = e.code || '';
+            m.textContent = c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request' ? 'Sign-in window was closed. Tap the button to try again.'
+              : 'Sign-in failed: ' + (e.message || c);
+          });
         };
       }
       gate.style.display = 'grid';
