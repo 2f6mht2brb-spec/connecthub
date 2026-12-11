@@ -218,8 +218,31 @@
       : /app.?check|PERMISSION_DENIED|403|API has not been used|disabled/i.test(msg) ? 'not_set_up' : 'ai_error';
     return x;
   }
+  // Gemini is trained to give boxes as box_2d = [ymin, xmin, ymax, xmax] on a 0-1000 scale.
+  // We ask for exactly that, then convert to the app's [x0, y0, x1, y1] fractions.
+  var BOXNOTE = '\nBOX FORMAT (overrides any box format above): write every "box" as [ymin, xmin, ymax, xmax], integers 0-1000 of that image\'s height (y) and width (x).';
+  function fixBoxes(o) {
+    if (Array.isArray(o)) { o.forEach(fixBoxes); return o; }
+    if (o && typeof o === 'object') {
+      Object.keys(o).forEach(function (k) {
+        var b = o[k];
+        if (k === 'box' && Array.isArray(b) && b.length === 4 && b.every(function (n) { return typeof n === 'number'; })) {
+          var s = Math.max.apply(null, b) > 1.5 ? 1000 : 1;
+          var y0 = Math.min(b[0], b[2]) / s, x0 = Math.min(b[1], b[3]) / s, y1 = Math.max(b[0], b[2]) / s, x1 = Math.max(b[1], b[3]) / s;
+          o[k] = [x0, y0, x1, y1].map(function (n) { return Math.max(0, Math.min(1, n)); });
+        } else fixBoxes(b);
+      });
+    }
+    return o;
+  }
+  function boxText(text) {
+    var t = String(text || ''), a = t.search(/[\[{]/), z = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+    try { return JSON.stringify(fixBoxes(JSON.parse(a >= 0 && z > a ? t.slice(a, z + 1) : t))); } catch (e) { return t; }
+  }
   function sample(prompt, opts) {
     opts = opts || {};
+    var hasBox = /\bbox\b/.test(prompt);
+    if (hasBox) prompt += BOXNOTE;
     return Promise.all([getAI(), Promise.all((opts.images || []).map(function (b) {
       return b64(b).then(function (d) { return { inlineData: { data: d, mimeType: b.type || 'image/jpeg' } }; });
     }))]).then(function (r) {
@@ -236,6 +259,7 @@
       return attempt(0);
     }).then(function (res) {
       var text = res.response.text();
+      if (hasBox) text = boxText(text);
       if (opts.onText) { try { opts.onText({ text: text }); } catch (e) {} }
       return { text: text };
     }, function (e) { throw e && e.code ? e : aiErr(e); });

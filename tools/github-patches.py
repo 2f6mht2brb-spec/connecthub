@@ -4,7 +4,7 @@ Smart reading here uses Google Gemini through Firebase AI Logic (see firebase-ad
 The free on-phone reader stays available and takes over automatically if Gemini can't be reached.
 Usage: python3 tools/github-patches.py index.html
 """
-import sys
+import re, sys
 
 path = sys.argv[1] if len(sys.argv) > 1 else 'index.html'
 s = open(path, encoding='utf-8').read()
@@ -42,6 +42,11 @@ sub("  if(readMode==='free'||!smp){const fc=await freeCards(bms,bigs);",
     "  if(readMode==='free'||!smp||!(await aiOK())){const fc=await freeCards(bms,bigs);")
 sub("    if(readMode==='free'||!smp){try{for(let i=0;i<imgs.length;i++)",
     "    if(readMode==='free'||!smp||!(await aiOK())){try{for(let i=0;i<imgs.length;i++)")
+
+# 4. Cache-busting so phones pick up new adapter/config right after an update.
+import time
+v = time.strftime('%Y%m%d%H%M')
+s = re.sub(r'src="(firebase-(?:adapter|config)\.js)(\?v=\d+)?"', lambda m: 'src="%s?v=%s"' % (m.group(1), v), s)
 
 open(path, 'w', encoding='utf-8').write(s)
 print('patched', path)
